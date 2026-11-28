@@ -7,6 +7,7 @@
 #include "Tpp/TppNPCLifeState.h"
 #include "Tpp/TppTypes.h"
 #include "Version.h"
+#include "gameversion.h"
 #include "lua/lua.h"
 #include "patch.h"
 #include "spdlog/logger.h"

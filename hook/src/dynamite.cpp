@@ -13,6 +13,7 @@
 #include "Tpp/TppNPCLifeState.h"
 #include "memtag.h"
 #include "mgsvtpp_addresses_1_0_15_3_en.h"
+#include "mgsvtpp_addresses_24176213_en.h"
 #include "mgsvtpp_func_typedefs.h"
 #include "patch.h"
 #include "spdlog/sinks/basic_file_sink.h"
@@ -65,6 +66,9 @@ namespace Dynamite {
 
     void Dynamite::RebaseAddresses() {
         for (const auto &[name, addr] : addressSet) {
+            if (addr == 0) {
+                continue; // unknown for this game version: keep it 0 so it fails loudly instead of pointing anywhere
+            }
             const uint64_t rebasedAddr = (addr - BaseAddr) + RealBaseAddr;
             addressSet[name] = rebasedAddr;
         }
@@ -85,6 +89,14 @@ namespace Dynamite {
         _set_abort_behavior(1, _WRITE_ABORT_MSG);
         SetUnhandledExceptionFilter(UnhandledExceptionHandler);
 
+        // Config, logs and mod data use paths relative to the game folder. Make sure the working directory is the
+        // folder of the running exe, even when a launcher started the game from somewhere else.
+        {
+            WCHAR exePathBuf[MAX_PATH]{0};
+            GetModuleFileNameW(GetModuleHandle(nullptr), exePathBuf, MAX_PATH);
+            SetCurrentDirectoryW(std::filesystem::path(exePathBuf).parent_path().c_str());
+        }
+
         SetupLogger();
 
         // mgo bad
@@ -97,9 +109,27 @@ namespace Dynamite {
             return;
         }
 
+        gameVersion = DetectGameVersion(hExe);
+        log->info("game version: {} (PE timestamp {})", GameVersionName(gameVersion), ReadPeTimeStamp(hExe));
+        switch (gameVersion) {
+        case GameVersion::V1_0_15_3:
+            addressSet = mgsvtpp_adresses_1_0_15_3_en;
+            break;
+        case GameVersion::Steam24176213:
+            addressSet = mgsvtpp_adresses_24176213_en;
+            break;
+        default: {
+            // Unknown exe: hooking fixed addresses would crash or corrupt the game. Leave it untouched.
+            auto msg = "Dynamite does not support this version of mgsvtpp.exe, co-op is disabled. "
+                       "The game will start without the mod.";
+            log->error(msg);
+            ShowMessageBox(msg, "Dynamite", MB_ICONWARNING);
+            return;
+        }
+        }
+
         MH_Initialize();
 
-        addressSet = mgsvtpp_adresses_1_0_15_3_en;
         RealBaseAddr = (size_t)GetModuleHandle(nullptr);
 
         RebaseAddresses();

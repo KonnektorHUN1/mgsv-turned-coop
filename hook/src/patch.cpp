@@ -3,6 +3,10 @@
 #include "stdint.h"
 
 bool Patch::Apply() const {
+    if (address == 0) {
+        return false; // no address known for this game version
+    }
+
     DWORD oldProtect;
     auto result = VirtualProtect(reinterpret_cast<LPVOID>(address), patch.size(), PAGE_EXECUTE_READWRITE, &oldProtect);
     if (!result) {

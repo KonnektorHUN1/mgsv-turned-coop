@@ -1,9 +1,35 @@
 #include "dynamite.h"
 #include "patch.h"
+#include "patch_remap_24176213.h"
 #include <vector>
 
 namespace Dynamite {
+    // The patch list as written for 1.0.15.3 (addresses, bytes and descriptions unchanged).
+    static std::vector<Patch> GetPatches_1_0_15_3();
+
+    // Patches for the running game version. For newer builds every 1.0.15.3 patch is moved to its address in
+    // that build (patch_remap_*.h). A patch without a mapping gets address 0, so Patch::Apply fails and dynamite
+    // reports it instead of writing to the wrong place.
     std::vector<Patch> Dynamite::GetPatches() {
+        auto patches = GetPatches_1_0_15_3();
+        if (gameVersion != GameVersion::Steam24176213) {
+            return patches;
+        }
+
+        for (auto &p : patches) {
+            auto it = patchRemap_24176213.find(p.address);
+            if (it == patchRemap_24176213.end()) {
+                p.address = 0;
+                continue;
+            }
+            p.address = it->second.address;
+            if (!it->second.expected.empty()) p.expected = it->second.expected;
+            if (!it->second.patch.empty()) p.patch = it->second.patch;
+        }
+        return patches;
+    }
+
+    static std::vector<Patch> GetPatches_1_0_15_3() {
         return {
             {
                 .address = 0x140ffa9ff,
@@ -267,7 +293,7 @@ namespace Dynamite {
         patch.push_back(0);
 
         auto p = Patch{
-            .address = 0x142218770,
+            .address = gameVersion == GameVersion::Steam24176213 ? masterServerUrl_24176213 : 0x142218770,
             .expected = expected,
             .patch = patch,
             .description = "override master server url",
