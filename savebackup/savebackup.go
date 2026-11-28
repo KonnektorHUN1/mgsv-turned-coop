@@ -227,6 +227,12 @@ func CreateLocalSaves(saveDir string, localSaveDir string) error {
 		"DYNAMITE_PERSONAL_DATA",
 	}
 
+	// <account>/287700/local does not exist on every PC (for example when the game has only ever used
+	// Steam Cloud saves). Create it instead of failing.
+	if err := os.MkdirAll(localSaveDir, 0755); err != nil {
+		return fmt.Errorf("create local save directory %s: %w", localSaveDir, err)
+	}
+
 	for _, k := range files {
 		if _, err := os.Stat(filepath.Join(localSaveDir, k+"0")); err == nil {
 			slog.Info("Local save already exists", "name", k+"0")

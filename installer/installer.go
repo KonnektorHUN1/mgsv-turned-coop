@@ -481,8 +481,12 @@ func Install(conf *config.Config) error {
 
 	err = savebackup.Run(conf.Dynamite.AccountDir)
 	if err != nil {
-		bd, _ := savebackup.GetAccountDirectory()
-		return fmt.Errorf("steam user not found, provide full path to account directory in config, example: %s, error %s", bd, err.Error())
+		// Only blame the account directory when it is actually missing; otherwise report what failed.
+		if st, statErr := os.Stat(conf.Dynamite.AccountDir); conf.Dynamite.AccountDir == "" || statErr != nil || !st.IsDir() {
+			bd, _ := savebackup.GetAccountDirectory()
+			return fmt.Errorf("steam user not found, provide full path to account directory in config, example: %s, error %s", bd, err.Error())
+		}
+		return fmt.Errorf("save backup in %s failed: %w", conf.Dynamite.AccountDir, err)
 	}
 
 	if err = backupVendor(); err != nil {
