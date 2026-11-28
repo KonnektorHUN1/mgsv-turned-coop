@@ -342,11 +342,24 @@ namespace Dynamite {
         return 1;
     }
 
-    // forget the partner's exfiltration state (new mission)
+    // forget the partner's exfiltration / objective state (new mission)
     int l_ResetExfilState(lua_State *L) {
         spdlog::info("{}", __PRETTY_FUNCTION__);
         g_hook->dynamiteCore.SetPartnerExfilKind(0);
+        g_hook->dynamiteCore.SetPartnerCanClear(false);
         return 0;
+    }
+
+    // tell the partner that our mission's objectives are done (mission can be cleared)
+    int l_SendMissionCanClear(lua_State *L) {
+        g_hook->dynamiteSyncImpl.SendMissionCanClear();
+        return 0;
+    }
+
+    // true when the partner reported that its mission's objectives are done
+    int l_GetPartnerCanClear(lua_State *L) {
+        lua_pushboolean(L, g_hook->dynamiteCore.GetPartnerCanClear());
+        return 1;
     }
 
     int l_RequestVar(lua_State *L) {
@@ -466,6 +479,8 @@ namespace Dynamite {
             {"SendExfiltrated", l_SendExfiltrated},
             {"GetPartnerExfilKind", l_GetPartnerExfilKind},
             {"ResetExfilState", l_ResetExfilState},
+            {"SendMissionCanClear", l_SendMissionCanClear},
+            {"GetPartnerCanClear", l_GetPartnerCanClear},
             {nullptr, nullptr},
         };
         luaI_openlib(L, "Dynamite", libFuncs, 0);

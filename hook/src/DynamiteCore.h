@@ -50,9 +50,13 @@ namespace Dynamite {
         // co-op exfiltration state of the partner: 0 = not out, >0 = out (see PlayerExfiltrated.kind)
         void SetPartnerExfilKind(int32_t kind);
         int32_t GetPartnerExfilKind() const;
+        // partner reported that its mission objectives are done (svars.mis_canMissionClear)
+        void SetPartnerCanClear(bool v);
+        bool GetPartnerCanClear() const;
 
       private:
         std::atomic<int32_t> partnerExfilKind{0};
+        std::atomic<bool> partnerCanClear{false};
         bool sessionCreated = false;
         bool sessionConnected = false;
         bool emblemCreated = false;

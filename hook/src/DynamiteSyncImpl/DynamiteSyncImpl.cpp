@@ -254,6 +254,27 @@ namespace Dynamite {
         g_hook->dynamiteCore.SetPartnerExfilKind(m->kind());
     }
 
+    void DynamiteSyncImpl::SendMissionCanClear() {
+        packetNumber++;
+        flatbuffers::FlatBufferBuilder builder(64);
+        const auto sv = DynamiteMessage::CreateMissionCanClear(builder, true);
+        const auto message = DynamiteMessage::CreateMessageWrapper(builder, packetNumber, DynamiteMessage::Message_MissionCanClear, sv.Union());
+        builder.Finish(message);
+        auto res = SendRaw(&builder);
+        spdlog::info("{}: {}", __PRETTY_FUNCTION__, res);
+    }
+
+    void DynamiteSyncImpl::HandleMissionCanClear(const DynamiteMessage::MessageWrapper *w) {
+        const auto m = w->msg_as_MissionCanClear();
+        if (m == nullptr || !m->can_clear()) {
+            return;
+        }
+        if (!g_hook->dynamiteCore.GetPartnerCanClear()) {
+            spdlog::info("{}: partner's mission can be cleared", __PRETTY_FUNCTION__);
+        }
+        g_hook->dynamiteCore.SetPartnerCanClear(true);
+    }
+
     void DynamiteSyncImpl::SetSightMarker(const uint32_t objectID, const uint32_t duration) {
         packetNumber++;
         flatbuffers::FlatBufferBuilder builder(128);
@@ -1264,6 +1285,9 @@ namespace Dynamite {
             break;
         case DynamiteMessage::Message_PlayerExfiltrated:
             HandlePlayerExfiltrated(wrapper);
+            break;
+        case DynamiteMessage::Message_MissionCanClear:
+            HandleMissionCanClear(wrapper);
             break;
         case DynamiteMessage::Message_RemoveUserMarker:
             HandleRemoveUserMarker(wrapper);

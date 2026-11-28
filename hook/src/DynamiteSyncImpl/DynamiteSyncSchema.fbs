@@ -14,7 +14,8 @@ union Message {
    SendBossQuietSetNextActionTask,
    SendBossQuietSetActionTask,
    SendBossQuietDamage,
-   PlayerExfiltrated
+   PlayerExfiltrated,
+   MissionCanClear
 }
 
 table MessageWrapper {
@@ -161,4 +162,11 @@ table SendBossQuietDamage {
 // kind: 0 = cancelled (back in the hot zone), 1 = helicopter, 2 = on foot out of the hot zone, 3 = fulton container
 table PlayerExfiltrated {
     kind: int32;
+}
+
+// Sent when the mission's objectives are done in the sender's game (svars.mis_canMissionClear became true),
+// e.g. the host killed the target. The receiver applies it with TppMission.CanMissionClear(), so leaving by
+// helicopter counts as exfiltration (not abort) on both sides. Re-sent periodically; idempotent.
+table MissionCanClear {
+    can_clear: bool;
 }

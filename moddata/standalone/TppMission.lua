@@ -635,6 +635,7 @@ function e.ExecuteOnReturnToMissionCallback()
 	return n
 end
 function e.AbortMission(n)
+	Dynamite.Log("mission end: AbortMission")
 	local r
 	local S
 	local T
@@ -945,6 +946,7 @@ function e.GameOverReturnToTitle()
 	e.ExecuteMissionAbort()
 end
 function e.ReserveGameOver(i, n, s)
+	Dynamite.Log("mission end: ReserveGameOver type " .. tostring(i))
 	if svars.mis_isDefiniteMissionClear then
 		return false
 	end
@@ -1027,6 +1029,7 @@ function e.GetMissionClearState()
 	return gvars.mis_missionClearState
 end
 function e.ReserveMissionClear(n)
+	Dynamite.Log("mission end: ReserveMissionClear type " .. tostring(n and n.missionClearType))
 	if svars.mis_isDefiniteGameOver then
 		return false
 	end
@@ -2686,6 +2689,8 @@ function e.StartJingleOnHelicopterClear()
 	TppSoundDaemon.SetMute("HeliClosing")
 end
 function e.MissionClearOrAbortOnHeliDoorClosed()
+	Dynamite.Log("heli door closed: defaultHeliClear=" .. tostring(mvars.mis_enableDefaultHeliMisionClear)
+		.. ", canMissionClear=" .. tostring(svars.mis_canMissionClear))
 	if not mvars.mis_enableDefaultHeliMisionClear then
 		return
 	end
@@ -3108,18 +3113,46 @@ function e.DynamiteHoldExfil(kind, continueFn)
 end
 -- called every frame from e.Update()
 function e.DynamiteExfilUpdate()
+	if not TppMain.IsCoop(vars.missionCode) then
+		return
+	end
+	local now = Time.GetRawElapsedTimeSinceStartUp()
+	local resendDue = now - (mvars.dyn_lastResend or 0) > 5
+	-- objectives: tell the partner once ours are done (re-sent every 5 s while connected, the partner may
+	-- still have been in the helicopter); apply the partner's so leaving counts as exfiltration, not abort
+	if svars.mis_canMissionClear and resendDue and Dynamite.GetMemberCount() >= 2 then
+		if not mvars.dyn_canClearSent then
+			Dynamite.Log("exfil: objectives done here, telling partner")
+			mvars.dyn_canClearSent = true
+		end
+		Dynamite.SendMissionCanClear()
+	end
+	if Dynamite.GetPartnerCanClear() and not svars.mis_canMissionClear and not mvars.dyn_canClearApplied then
+		Dynamite.Log("exfil: partner's objectives done, applying CanMissionClear")
+		mvars.dyn_canClearApplied = true
+		e.CanMissionClear()
+	end
 	local partnerKind = Dynamite.GetPartnerExfilKind()
 	local last = mvars.dyn_exfilPartnerKind or 0
 	if partnerKind ~= last then
 		mvars.dyn_exfilPartnerKind = partnerKind
 		if partnerKind > 0 then
+			Dynamite.Log("exfil: announce partner out (kind " .. tostring(partnerKind) .. ")")
 			TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_partner_out")
 		else
+			Dynamite.Log("exfil: announce partner back in hot zone")
 			TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_partner_back")
 		end
 	end
+	if resendDue then
+		mvars.dyn_lastResend = now
+	end
 	if mvars.dyn_exfilWaitFn == nil then
 		return
+	end
+	-- still waiting: re-send our state so a lost message can't leave the partner stuck
+	if resendDue then
+		Dynamite.SendExfiltrated(mvars.dyn_exfilKind)
 	end
 	-- on foot: walking back into the hot zone cancels the wait
 	if mvars.dyn_exfilKind == 2 and not mvars.mis_isOutsideOfHotZone then

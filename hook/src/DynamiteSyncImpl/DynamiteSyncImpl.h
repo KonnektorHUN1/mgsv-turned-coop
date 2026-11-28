@@ -89,6 +89,10 @@ namespace Dynamite {
         void SendPlayerExfiltrated(int32_t kind);
         static void HandlePlayerExfiltrated(const DynamiteMessage::MessageWrapper *w);
 
+        // co-op objectives: the mission can be cleared (objectives done) in our game
+        void SendMissionCanClear();
+        static void HandleMissionCanClear(const DynamiteMessage::MessageWrapper *w);
+
         void *steamUDPAddress = nullptr;
         void *steamUDPSocketInfo = nullptr;
         void *steamUDPSocket = nullptr;

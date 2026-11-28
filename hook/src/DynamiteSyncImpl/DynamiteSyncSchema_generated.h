@@ -88,6 +88,9 @@ struct SendBossQuietDamageBuilder;
 struct PlayerExfiltrated;
 struct PlayerExfiltratedBuilder;
 
+struct MissionCanClear;
+struct MissionCanClearBuilder;
+
 enum Message : uint8_t {
   Message_NONE = 0,
   Message_Ping = 1,
@@ -104,11 +107,12 @@ enum Message : uint8_t {
   Message_SendBossQuietSetActionTask = 12,
   Message_SendBossQuietDamage = 13,
   Message_PlayerExfiltrated = 14,
+  Message_MissionCanClear = 15,
   Message_MIN = Message_NONE,
-  Message_MAX = Message_PlayerExfiltrated
+  Message_MAX = Message_MissionCanClear
 };
 
-inline const Message (&EnumValuesMessage())[15] {
+inline const Message (&EnumValuesMessage())[16] {
   static const Message values[] = {
     Message_NONE,
     Message_Ping,
@@ -124,13 +128,14 @@ inline const Message (&EnumValuesMessage())[15] {
     Message_SendBossQuietSetNextActionTask,
     Message_SendBossQuietSetActionTask,
     Message_SendBossQuietDamage,
-    Message_PlayerExfiltrated
+    Message_PlayerExfiltrated,
+    Message_MissionCanClear
   };
   return values;
 }
 
 inline const char * const *EnumNamesMessage() {
-  static const char * const names[16] = {
+  static const char * const names[17] = {
     "NONE",
     "Ping",
     "AddFixedUserMarker",
@@ -146,13 +151,14 @@ inline const char * const *EnumNamesMessage() {
     "SendBossQuietSetActionTask",
     "SendBossQuietDamage",
     "PlayerExfiltrated",
+    "MissionCanClear",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameMessage(Message e) {
-  if (::flatbuffers::IsOutRange(e, Message_NONE, Message_PlayerExfiltrated)) return "";
+  if (::flatbuffers::IsOutRange(e, Message_NONE, Message_MissionCanClear)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesMessage()[index];
 }
@@ -215,6 +221,10 @@ template<> struct MessageTraits<DynamiteMessage::SendBossQuietDamage> {
 
 template<> struct MessageTraits<DynamiteMessage::PlayerExfiltrated> {
   static const Message enum_value = Message_PlayerExfiltrated;
+};
+
+template<> struct MessageTraits<DynamiteMessage::MissionCanClear> {
+  static const Message enum_value = Message_MissionCanClear;
 };
 
 bool VerifyMessage(::flatbuffers::Verifier &verifier, const void *obj, Message type);
@@ -484,6 +494,9 @@ struct MessageWrapper FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const DynamiteMessage::PlayerExfiltrated *msg_as_PlayerExfiltrated() const {
     return msg_type() == DynamiteMessage::Message_PlayerExfiltrated ? static_cast<const DynamiteMessage::PlayerExfiltrated *>(msg()) : nullptr;
   }
+  const DynamiteMessage::MissionCanClear *msg_as_MissionCanClear() const {
+    return msg_type() == DynamiteMessage::Message_MissionCanClear ? static_cast<const DynamiteMessage::MissionCanClear *>(msg()) : nullptr;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint32_t>(verifier, VT_PACKET_NUM, 4) &&
@@ -548,6 +561,10 @@ template<> inline const DynamiteMessage::SendBossQuietDamage *MessageWrapper::ms
 
 template<> inline const DynamiteMessage::PlayerExfiltrated *MessageWrapper::msg_as<DynamiteMessage::PlayerExfiltrated>() const {
   return msg_as_PlayerExfiltrated();
+}
+
+template<> inline const DynamiteMessage::MissionCanClear *MessageWrapper::msg_as<DynamiteMessage::MissionCanClear>() const {
+  return msg_as_MissionCanClear();
 }
 
 struct MessageWrapperBuilder {
@@ -1882,6 +1899,47 @@ inline ::flatbuffers::Offset<PlayerExfiltrated> CreatePlayerExfiltrated(
   return builder_.Finish();
 }
 
+struct MissionCanClear FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef MissionCanClearBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_CAN_CLEAR = 4
+  };
+  bool can_clear() const {
+    return GetField<uint8_t>(VT_CAN_CLEAR, 0) != 0;
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<uint8_t>(verifier, VT_CAN_CLEAR, 1) &&
+           verifier.EndTable();
+  }
+};
+
+struct MissionCanClearBuilder {
+  typedef MissionCanClear Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_can_clear(bool can_clear) {
+    fbb_.AddElement<uint8_t>(MissionCanClear::VT_CAN_CLEAR, static_cast<uint8_t>(can_clear), 0);
+  }
+  explicit MissionCanClearBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<MissionCanClear> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<MissionCanClear>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<MissionCanClear> CreateMissionCanClear(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    bool can_clear = false) {
+  MissionCanClearBuilder builder_(_fbb);
+  builder_.add_can_clear(can_clear);
+  return builder_.Finish();
+}
+
 inline bool VerifyMessage(::flatbuffers::Verifier &verifier, const void *obj, Message type) {
   switch (type) {
     case Message_NONE: {
@@ -1941,6 +1999,10 @@ inline bool VerifyMessage(::flatbuffers::Verifier &verifier, const void *obj, Me
     }
     case Message_PlayerExfiltrated: {
       auto ptr = reinterpret_cast<const DynamiteMessage::PlayerExfiltrated *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case Message_MissionCanClear: {
+      auto ptr = reinterpret_cast<const DynamiteMessage::MissionCanClear *>(obj);
       return verifier.VerifyTable(ptr);
     }
     default: return true;
