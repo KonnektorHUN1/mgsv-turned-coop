@@ -8,6 +8,7 @@
 #include "Tpp/TppNPCLifeState.h"
 #include "Tpp/TppTypes.h"
 
+#include <atomic>
 #include <thread>
 
 namespace Dynamite {
@@ -46,7 +47,12 @@ namespace Dynamite {
         static unsigned short GetEquipIDInSlot(uint32_t playerID, uint32_t slotID, uint32_t index);
         void BossQuietSetNextActionTask(uint32_t param_1, BossQuietActionTask *actionTask, BossQuietNextActionTaskActionCondition actionType) const;
 
+        // co-op exfiltration state of the partner: 0 = not out, >0 = out (see PlayerExfiltrated.kind)
+        void SetPartnerExfilKind(int32_t kind);
+        int32_t GetPartnerExfilKind() const;
+
       private:
+        std::atomic<int32_t> partnerExfilKind{0};
         bool sessionCreated = false;
         bool sessionConnected = false;
         bool emblemCreated = false;

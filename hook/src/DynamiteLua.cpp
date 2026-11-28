@@ -320,6 +320,35 @@ namespace Dynamite {
         return 1;
     }
 
+    // --- co-op exfiltration (both players must be out before the mission ends) ---
+
+    // number of players in the co-op session (1 when alone or not in a session)
+    int l_GetMemberCount(lua_State *L) {
+        lua_pushinteger(L, g_hook->dynamiteCore.GetMemberCount());
+        return 1;
+    }
+
+    // tell the partner we exfiltrated (kind > 0) or went back into the hot zone (kind 0)
+    int l_SendExfiltrated(lua_State *L) {
+        const auto kind = static_cast<int32_t>(luaL_checkinteger(L, 1));
+        spdlog::info("{}, kind {}", __PRETTY_FUNCTION__, kind);
+        g_hook->dynamiteSyncImpl.SendPlayerExfiltrated(kind);
+        return 0;
+    }
+
+    // partner's exfiltration state: 0 = not out yet, > 0 = out
+    int l_GetPartnerExfilKind(lua_State *L) {
+        lua_pushinteger(L, g_hook->dynamiteCore.GetPartnerExfilKind());
+        return 1;
+    }
+
+    // forget the partner's exfiltration state (new mission)
+    int l_ResetExfilState(lua_State *L) {
+        spdlog::info("{}", __PRETTY_FUNCTION__);
+        g_hook->dynamiteCore.SetPartnerExfilKind(0);
+        return 0;
+    }
+
     int l_RequestVar(lua_State *L) {
         size_t len;
         const auto name = luaL_checklstring(L, 2, &len);
@@ -433,6 +462,10 @@ namespace Dynamite {
             {"GetMissionsCompleted", l_GetMissionsCompleted},
             {"GetEquipment", l_GetActiveEquipmentID},
             {"GetEquipIDInSlot", l_GetEquipIDInSlot},
+            {"GetMemberCount", l_GetMemberCount},
+            {"SendExfiltrated", l_SendExfiltrated},
+            {"GetPartnerExfilKind", l_GetPartnerExfilKind},
+            {"ResetExfilState", l_ResetExfilState},
             {nullptr, nullptr},
         };
         luaI_openlib(L, "Dynamite", libFuncs, 0);

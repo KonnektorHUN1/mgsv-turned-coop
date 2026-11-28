@@ -47,6 +47,21 @@
       "lang_id": "dynamite_warp_no_player",
       "color": 5,
       "value": "Aucun joueur vers lequel se téléporter"
+    },
+    {
+      "lang_id": "dynamite_exfil_waiting_for_partner",
+      "color": 5,
+      "value": "Waiting for partner to exfiltrate"
+    },
+    {
+      "lang_id": "dynamite_exfil_partner_out",
+      "color": 5,
+      "value": "Partner has exfiltrated"
+    },
+    {
+      "lang_id": "dynamite_exfil_partner_back",
+      "color": 5,
+      "value": "Partner went back into the hot zone"
     }
   ]
 }

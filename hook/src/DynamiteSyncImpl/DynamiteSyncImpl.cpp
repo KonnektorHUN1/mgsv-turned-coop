@@ -235,6 +235,25 @@ namespace Dynamite {
         Marker2SystemImplRemovedUserMarker(hookState.markerSystemImpl, m->marker_id());
     }
 
+    void DynamiteSyncImpl::SendPlayerExfiltrated(const int32_t kind) {
+        packetNumber++;
+        flatbuffers::FlatBufferBuilder builder(64);
+        const auto sv = DynamiteMessage::CreatePlayerExfiltrated(builder, kind);
+        const auto message = DynamiteMessage::CreateMessageWrapper(builder, packetNumber, DynamiteMessage::Message_PlayerExfiltrated, sv.Union());
+        builder.Finish(message);
+        auto res = SendRaw(&builder);
+        spdlog::info("{}: kind {}, {}", __PRETTY_FUNCTION__, kind, res);
+    }
+
+    void DynamiteSyncImpl::HandlePlayerExfiltrated(const DynamiteMessage::MessageWrapper *w) {
+        const auto m = w->msg_as_PlayerExfiltrated();
+        if (m == nullptr) {
+            return;
+        }
+        spdlog::info("{}: partner exfil kind {}", __PRETTY_FUNCTION__, m->kind());
+        g_hook->dynamiteCore.SetPartnerExfilKind(m->kind());
+    }
+
     void DynamiteSyncImpl::SetSightMarker(const uint32_t objectID, const uint32_t duration) {
         packetNumber++;
         flatbuffers::FlatBufferBuilder builder(128);
@@ -1242,6 +1261,9 @@ namespace Dynamite {
             break;
         case DynamiteMessage::Message_AddFollowUserMarker:
             HandleAddFollowUserMarker(wrapper);
+            break;
+        case DynamiteMessage::Message_PlayerExfiltrated:
+            HandlePlayerExfiltrated(wrapper);
             break;
         case DynamiteMessage::Message_RemoveUserMarker:
             HandleRemoveUserMarker(wrapper);

@@ -85,6 +85,10 @@ namespace Dynamite {
         void SendBossQuietDamage(BossQuietDamage *damage);
         void HandleSendBossQuietDamage(const DynamiteMessage::MessageWrapper *w);
 
+        // co-op exfiltration: tell the partner we are out (kind > 0) or back in the hot zone (kind 0)
+        void SendPlayerExfiltrated(int32_t kind);
+        static void HandlePlayerExfiltrated(const DynamiteMessage::MessageWrapper *w);
+
         void *steamUDPAddress = nullptr;
         void *steamUDPSocketInfo = nullptr;
         void *steamUDPSocket = nullptr;

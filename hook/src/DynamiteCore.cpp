@@ -487,7 +487,12 @@ namespace Dynamite {
         sessionConnected = false;
         hostSessionCreated = false;
         emblemCreated = false;
+        partnerExfilKind = 0;
     }
+
+    void DynamiteCore::SetPartnerExfilKind(const int32_t kind) { partnerExfilKind = kind; }
+
+    int32_t DynamiteCore::GetPartnerExfilKind() const { return partnerExfilKind; }
 
     void DynamiteCore::SetSessionCreated(const bool v) { sessionCreated = v; }
 

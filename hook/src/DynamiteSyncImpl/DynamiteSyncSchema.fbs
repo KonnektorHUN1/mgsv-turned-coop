@@ -13,7 +13,8 @@ union Message {
    SendBossQuietExtraActionCommand,
    SendBossQuietSetNextActionTask,
    SendBossQuietSetActionTask,
-   SendBossQuietDamage
+   SendBossQuietDamage,
+   PlayerExfiltrated
 }
 
 table MessageWrapper {
@@ -155,4 +156,9 @@ table SendBossQuietDamage {
     life_damage: ushort;
     current_stamina: ushort;
     stamina_damage: ushort;
+}
+// Sent when the local player has exfiltrated (or cancelled it). Used so the mission only ends once both players are out.
+// kind: 0 = cancelled (back in the hot zone), 1 = helicopter, 2 = on foot out of the hot zone, 3 = fulton container
+table PlayerExfiltrated {
+    kind: int32;
 }

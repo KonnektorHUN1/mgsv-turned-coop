@@ -85,6 +85,9 @@ struct SendBossQuietSetActionTaskBuilder;
 struct SendBossQuietDamage;
 struct SendBossQuietDamageBuilder;
 
+struct PlayerExfiltrated;
+struct PlayerExfiltratedBuilder;
+
 enum Message : uint8_t {
   Message_NONE = 0,
   Message_Ping = 1,
@@ -100,11 +103,12 @@ enum Message : uint8_t {
   Message_SendBossQuietSetNextActionTask = 11,
   Message_SendBossQuietSetActionTask = 12,
   Message_SendBossQuietDamage = 13,
+  Message_PlayerExfiltrated = 14,
   Message_MIN = Message_NONE,
-  Message_MAX = Message_SendBossQuietDamage
+  Message_MAX = Message_PlayerExfiltrated
 };
 
-inline const Message (&EnumValuesMessage())[14] {
+inline const Message (&EnumValuesMessage())[15] {
   static const Message values[] = {
     Message_NONE,
     Message_Ping,
@@ -119,13 +123,14 @@ inline const Message (&EnumValuesMessage())[14] {
     Message_SendBossQuietExtraActionCommand,
     Message_SendBossQuietSetNextActionTask,
     Message_SendBossQuietSetActionTask,
-    Message_SendBossQuietDamage
+    Message_SendBossQuietDamage,
+    Message_PlayerExfiltrated
   };
   return values;
 }
 
 inline const char * const *EnumNamesMessage() {
-  static const char * const names[15] = {
+  static const char * const names[16] = {
     "NONE",
     "Ping",
     "AddFixedUserMarker",
@@ -140,13 +145,14 @@ inline const char * const *EnumNamesMessage() {
     "SendBossQuietSetNextActionTask",
     "SendBossQuietSetActionTask",
     "SendBossQuietDamage",
+    "PlayerExfiltrated",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameMessage(Message e) {
-  if (::flatbuffers::IsOutRange(e, Message_NONE, Message_SendBossQuietDamage)) return "";
+  if (::flatbuffers::IsOutRange(e, Message_NONE, Message_PlayerExfiltrated)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesMessage()[index];
 }
@@ -205,6 +211,10 @@ template<> struct MessageTraits<DynamiteMessage::SendBossQuietSetActionTask> {
 
 template<> struct MessageTraits<DynamiteMessage::SendBossQuietDamage> {
   static const Message enum_value = Message_SendBossQuietDamage;
+};
+
+template<> struct MessageTraits<DynamiteMessage::PlayerExfiltrated> {
+  static const Message enum_value = Message_PlayerExfiltrated;
 };
 
 bool VerifyMessage(::flatbuffers::Verifier &verifier, const void *obj, Message type);
@@ -471,6 +481,9 @@ struct MessageWrapper FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const DynamiteMessage::SendBossQuietDamage *msg_as_SendBossQuietDamage() const {
     return msg_type() == DynamiteMessage::Message_SendBossQuietDamage ? static_cast<const DynamiteMessage::SendBossQuietDamage *>(msg()) : nullptr;
   }
+  const DynamiteMessage::PlayerExfiltrated *msg_as_PlayerExfiltrated() const {
+    return msg_type() == DynamiteMessage::Message_PlayerExfiltrated ? static_cast<const DynamiteMessage::PlayerExfiltrated *>(msg()) : nullptr;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint32_t>(verifier, VT_PACKET_NUM, 4) &&
@@ -531,6 +544,10 @@ template<> inline const DynamiteMessage::SendBossQuietSetActionTask *MessageWrap
 
 template<> inline const DynamiteMessage::SendBossQuietDamage *MessageWrapper::msg_as<DynamiteMessage::SendBossQuietDamage>() const {
   return msg_as_SendBossQuietDamage();
+}
+
+template<> inline const DynamiteMessage::PlayerExfiltrated *MessageWrapper::msg_as<DynamiteMessage::PlayerExfiltrated>() const {
+  return msg_as_PlayerExfiltrated();
 }
 
 struct MessageWrapperBuilder {
@@ -1824,6 +1841,47 @@ inline ::flatbuffers::Offset<SendBossQuietDamage> CreateSendBossQuietDamage(
   return builder_.Finish();
 }
 
+struct PlayerExfiltrated FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef PlayerExfiltratedBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_KIND = 4
+  };
+  int32_t kind() const {
+    return GetField<int32_t>(VT_KIND, 0);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<int32_t>(verifier, VT_KIND, 4) &&
+           verifier.EndTable();
+  }
+};
+
+struct PlayerExfiltratedBuilder {
+  typedef PlayerExfiltrated Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_kind(int32_t kind) {
+    fbb_.AddElement<int32_t>(PlayerExfiltrated::VT_KIND, kind, 0);
+  }
+  explicit PlayerExfiltratedBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<PlayerExfiltrated> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<PlayerExfiltrated>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<PlayerExfiltrated> CreatePlayerExfiltrated(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    int32_t kind = 0) {
+  PlayerExfiltratedBuilder builder_(_fbb);
+  builder_.add_kind(kind);
+  return builder_.Finish();
+}
+
 inline bool VerifyMessage(::flatbuffers::Verifier &verifier, const void *obj, Message type) {
   switch (type) {
     case Message_NONE: {
@@ -1879,6 +1937,10 @@ inline bool VerifyMessage(::flatbuffers::Verifier &verifier, const void *obj, Me
     }
     case Message_SendBossQuietDamage: {
       auto ptr = reinterpret_cast<const DynamiteMessage::SendBossQuietDamage *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case Message_PlayerExfiltrated: {
+      auto ptr = reinterpret_cast<const DynamiteMessage::PlayerExfiltrated *>(obj);
       return verifier.VerifyTable(ptr);
     }
     default: return true;

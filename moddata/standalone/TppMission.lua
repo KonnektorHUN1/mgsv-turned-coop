@@ -2742,6 +2742,7 @@ function e.Update()
 	local n = mvars
 	local i = svars
 	local s = e.GetMissionName()
+	e.DynamiteExfilUpdate()
 	if n.mis_needSetCanMissionClear then
 		e._SetCanMissionClear()
 	end
@@ -3079,7 +3080,66 @@ function e.UpdateAtCanMissionClear(n, o)
 		end
 	end
 end
+-- dynamite co-op exfiltration: the mission only ends once BOTH players are out.
+-- kind: 1 = helicopter, 2 = on foot out of the hot zone, 3 = fulton container (0 = cancelled, sent to partner)
+-- Returns true when the clear must wait for the partner; continueFn is called again once the partner is out
+-- or has left the session. Without a partner (solo, or no co-op session) it never waits.
+function e.DynamiteHoldExfil(kind, continueFn)
+	if not TppMain.IsCoop(vars.missionCode) or Dynamite.GetMemberCount() < 2 then
+		return false
+	end
+	if not mvars.dyn_exfilSent then
+		Dynamite.Log("exfil: local player out, kind " .. tostring(kind))
+		Dynamite.SendExfiltrated(kind)
+		mvars.dyn_exfilSent = true
+	end
+	if Dynamite.GetPartnerExfilKind() > 0 then
+		Dynamite.Log("exfil: partner already out, mission clear")
+		mvars.dyn_exfilWaitFn = nil
+		return false
+	end
+	if mvars.dyn_exfilWaitFn == nil then
+		Dynamite.Log("exfil: waiting for partner")
+		mvars.dyn_exfilWaitFn = continueFn
+		mvars.dyn_exfilKind = kind
+		TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_waiting_for_partner")
+	end
+	return true
+end
+-- called every frame from e.Update()
+function e.DynamiteExfilUpdate()
+	local partnerKind = Dynamite.GetPartnerExfilKind()
+	local last = mvars.dyn_exfilPartnerKind or 0
+	if partnerKind ~= last then
+		mvars.dyn_exfilPartnerKind = partnerKind
+		if partnerKind > 0 then
+			TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_partner_out")
+		else
+			TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_partner_back")
+		end
+	end
+	if mvars.dyn_exfilWaitFn == nil then
+		return
+	end
+	-- on foot: walking back into the hot zone cancels the wait
+	if mvars.dyn_exfilKind == 2 and not mvars.mis_isOutsideOfHotZone then
+		Dynamite.Log("exfil: back in the hot zone, wait cancelled")
+		mvars.dyn_exfilWaitFn = nil
+		mvars.dyn_exfilSent = false
+		Dynamite.SendExfiltrated(0)
+		return
+	end
+	if partnerKind > 0 or Dynamite.GetMemberCount() < 2 then
+		Dynamite.Log("exfil: partner out or gone, continuing mission clear")
+		local f = mvars.dyn_exfilWaitFn
+		mvars.dyn_exfilWaitFn = nil
+		f()
+	end
+end
 function e.ReserveMissionClearOnOutOfHotZone()
+	if e.DynamiteHoldExfil(2, e.ReserveMissionClearOnOutOfHotZone) then
+		return
+	end
 	if e.systemCallbacks.OnOutOfHotZoneMissionClear then
 		e.systemCallbacks.OnOutOfHotZoneMissionClear()
 		return
@@ -3108,6 +3168,9 @@ function e._ReserveMissionClearOnOutOfHotZone()
 	end
 end
 function e.ReserveMissionClearOnRideOnHelicopter()
+	if e.DynamiteHoldExfil(1, e.ReserveMissionClearOnRideOnHelicopter) then
+		return
+	end
 	if TppLocation.IsAfghan() then
 		e.ReserveMissionClear({
 			missionClearType = TppDefine.MISSION_CLEAR_TYPE.RIDE_ON_HELICOPTER,
@@ -3131,6 +3194,9 @@ function e.ReserveMissionClearOnRideOnHelicopter()
 	end
 end
 function e.ReserveMissionClearOnRideOnFultonContainer()
+	if e.DynamiteHoldExfil(3, e.ReserveMissionClearOnRideOnFultonContainer) then
+		return
+	end
 	if e.systemCallbacks.OnFultonContainerMissionClear then
 		e.systemCallbacks.OnFultonContainerMissionClear()
 	else
@@ -4257,6 +4323,8 @@ function e.OnMissionStart()
     local helpers = require("helpers")
     Dynamite.Log("TppMission.OnMissionStart, mission code " .. tostring(vars.missionCode))
     helpers.log("TppMission.OnMissionStart, mission code " .. tostring(vars.missionCode))
+    -- new mission: forget the partner's exfiltration state from the previous one
+    Dynamite.ResetExfilState()
 
 	if e.IsMissionStart() then
 		gvars.mis_quietCallCountOnMissionStart = vars.buddyCallCount[BuddyType.QUIET]
