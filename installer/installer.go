@@ -57,13 +57,32 @@ func vendorValid(path string) bool {
 		return false
 	}
 	slog.Info("checksum", "path", path, "sum", fmt.Sprintf("%x", h))
-	// 2779dcc79b7b700ed70b3900344cc164
-	target := []byte{0x27, 0x79, 0xdc, 0xc7, 0x9b, 0x7b, 0x70, 0x0e, 0xd7, 0x0b, 0x39, 0x00, 0x34, 0x4c, 0xc1, 0x64}
-	if bytes.Compare(h, target) != 0 {
-		return false
+	for _, known := range known00dat {
+		if bytes.Equal(h, known.md5) {
+			slog.Info("00.dat matches", "game version", known.version)
+			return true
+		}
 	}
 
-	return true
+	return false
+}
+
+// Known original master/0/00.dat files. Between these builds only one small (378 byte) XML entry differs;
+// every package and file the installer replaces or edits is byte-identical, so the same mod data applies to both.
+var known00dat = []struct {
+	version string
+	md5     []byte
+}{
+	{
+		// 2779dcc79b7b700ed70b3900344cc164
+		version: "1.0.15.3 (Steam build 6239679)",
+		md5:     []byte{0x27, 0x79, 0xdc, 0xc7, 0x9b, 0x7b, 0x70, 0x0e, 0xd7, 0x0b, 0x39, 0x00, 0x34, 0x4c, 0xc1, 0x64},
+	},
+	{
+		// b28bedbc7b0a66f43caff81d2ecd96df
+		version: "Steam build 24176213",
+		md5:     []byte{0xb2, 0x8b, 0xed, 0xbc, 0x7b, 0x0a, 0x66, 0xf4, 0x3c, 0xaf, 0xf8, 0x1d, 0x2e, 0xcd, 0x96, 0xdf},
+	},
 }
 
 func backupVendor() error {
