@@ -275,6 +275,35 @@ namespace Dynamite {
         g_hook->dynamiteCore.SetPartnerCanClear(true);
     }
 
+    void DynamiteSyncImpl::SendHeliEvent(const int32_t event, const uint32_t lz) {
+        packetNumber++;
+        heliEventSeq++;
+        flatbuffers::FlatBufferBuilder builder(64);
+        const auto sv = DynamiteMessage::CreateHeliEvent(builder, event, lz, heliEventSeq);
+        const auto message = DynamiteMessage::CreateMessageWrapper(builder, packetNumber, DynamiteMessage::Message_HeliEvent, sv.Union());
+        builder.Finish(message);
+        auto res = SendRaw(&builder);
+        spdlog::info("{}: event {}, lz {}, seq {}, {}", __PRETTY_FUNCTION__, event, lz, heliEventSeq, res);
+    }
+
+    void DynamiteSyncImpl::HandleHeliEvent(const DynamiteMessage::MessageWrapper *w) {
+        const auto m = w->msg_as_HeliEvent();
+        if (m == nullptr) {
+            return;
+        }
+        spdlog::info("{}: partner heli event {}, lz {}, seq {}", __PRETTY_FUNCTION__, m->event(), m->lz(), m->seq());
+        switch (m->event()) {
+        case 1:
+            g_hook->dynamiteCore.SetPartnerHeliCall(m->seq(), m->lz());
+            break;
+        case 2:
+            g_hook->dynamiteCore.SetPartnerBoarded(true);
+            break;
+        default:
+            break;
+        }
+    }
+
     void DynamiteSyncImpl::SetSightMarker(const uint32_t objectID, const uint32_t duration) {
         packetNumber++;
         flatbuffers::FlatBufferBuilder builder(128);
@@ -1288,6 +1317,9 @@ namespace Dynamite {
             break;
         case DynamiteMessage::Message_MissionCanClear:
             HandleMissionCanClear(wrapper);
+            break;
+        case DynamiteMessage::Message_HeliEvent:
+            HandleHeliEvent(wrapper);
             break;
         case DynamiteMessage::Message_RemoveUserMarker:
             HandleRemoveUserMarker(wrapper);

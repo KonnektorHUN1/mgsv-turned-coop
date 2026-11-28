@@ -489,7 +489,23 @@ namespace Dynamite {
         emblemCreated = false;
         partnerExfilKind = 0;
         partnerCanClear = false;
+        partnerHeliCallSeq = 0;
+        partnerHeliCallLz = 0;
+        partnerBoarded = false;
     }
+
+    void DynamiteCore::SetPartnerHeliCall(const uint32_t seq, const uint32_t lz) {
+        partnerHeliCallLz = lz;
+        partnerHeliCallSeq = seq;
+    }
+
+    uint32_t DynamiteCore::GetPartnerHeliCallSeq() const { return partnerHeliCallSeq; }
+
+    uint32_t DynamiteCore::GetPartnerHeliCallLz() const { return partnerHeliCallLz; }
+
+    void DynamiteCore::SetPartnerBoarded(const bool v) { partnerBoarded = v; }
+
+    bool DynamiteCore::GetPartnerBoarded() const { return partnerBoarded; }
 
     void DynamiteCore::SetPartnerExfilKind(const int32_t kind) { partnerExfilKind = kind; }
 

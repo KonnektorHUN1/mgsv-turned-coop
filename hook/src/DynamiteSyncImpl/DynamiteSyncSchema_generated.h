@@ -91,6 +91,9 @@ struct PlayerExfiltratedBuilder;
 struct MissionCanClear;
 struct MissionCanClearBuilder;
 
+struct HeliEvent;
+struct HeliEventBuilder;
+
 enum Message : uint8_t {
   Message_NONE = 0,
   Message_Ping = 1,
@@ -108,11 +111,12 @@ enum Message : uint8_t {
   Message_SendBossQuietDamage = 13,
   Message_PlayerExfiltrated = 14,
   Message_MissionCanClear = 15,
+  Message_HeliEvent = 16,
   Message_MIN = Message_NONE,
-  Message_MAX = Message_MissionCanClear
+  Message_MAX = Message_HeliEvent
 };
 
-inline const Message (&EnumValuesMessage())[16] {
+inline const Message (&EnumValuesMessage())[17] {
   static const Message values[] = {
     Message_NONE,
     Message_Ping,
@@ -129,13 +133,14 @@ inline const Message (&EnumValuesMessage())[16] {
     Message_SendBossQuietSetActionTask,
     Message_SendBossQuietDamage,
     Message_PlayerExfiltrated,
-    Message_MissionCanClear
+    Message_MissionCanClear,
+    Message_HeliEvent
   };
   return values;
 }
 
 inline const char * const *EnumNamesMessage() {
-  static const char * const names[17] = {
+  static const char * const names[18] = {
     "NONE",
     "Ping",
     "AddFixedUserMarker",
@@ -152,13 +157,14 @@ inline const char * const *EnumNamesMessage() {
     "SendBossQuietDamage",
     "PlayerExfiltrated",
     "MissionCanClear",
+    "HeliEvent",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameMessage(Message e) {
-  if (::flatbuffers::IsOutRange(e, Message_NONE, Message_MissionCanClear)) return "";
+  if (::flatbuffers::IsOutRange(e, Message_NONE, Message_HeliEvent)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesMessage()[index];
 }
@@ -225,6 +231,10 @@ template<> struct MessageTraits<DynamiteMessage::PlayerExfiltrated> {
 
 template<> struct MessageTraits<DynamiteMessage::MissionCanClear> {
   static const Message enum_value = Message_MissionCanClear;
+};
+
+template<> struct MessageTraits<DynamiteMessage::HeliEvent> {
+  static const Message enum_value = Message_HeliEvent;
 };
 
 bool VerifyMessage(::flatbuffers::Verifier &verifier, const void *obj, Message type);
@@ -497,6 +507,9 @@ struct MessageWrapper FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const DynamiteMessage::MissionCanClear *msg_as_MissionCanClear() const {
     return msg_type() == DynamiteMessage::Message_MissionCanClear ? static_cast<const DynamiteMessage::MissionCanClear *>(msg()) : nullptr;
   }
+  const DynamiteMessage::HeliEvent *msg_as_HeliEvent() const {
+    return msg_type() == DynamiteMessage::Message_HeliEvent ? static_cast<const DynamiteMessage::HeliEvent *>(msg()) : nullptr;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint32_t>(verifier, VT_PACKET_NUM, 4) &&
@@ -565,6 +578,10 @@ template<> inline const DynamiteMessage::PlayerExfiltrated *MessageWrapper::msg_
 
 template<> inline const DynamiteMessage::MissionCanClear *MessageWrapper::msg_as<DynamiteMessage::MissionCanClear>() const {
   return msg_as_MissionCanClear();
+}
+
+template<> inline const DynamiteMessage::HeliEvent *MessageWrapper::msg_as<DynamiteMessage::HeliEvent>() const {
+  return msg_as_HeliEvent();
 }
 
 struct MessageWrapperBuilder {
@@ -1940,6 +1957,67 @@ inline ::flatbuffers::Offset<MissionCanClear> CreateMissionCanClear(
   return builder_.Finish();
 }
 
+struct HeliEvent FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef HeliEventBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_EVENT = 4,
+    VT_LZ = 6,
+    VT_SEQ = 8
+  };
+  int32_t event() const {
+    return GetField<int32_t>(VT_EVENT, 0);
+  }
+  uint32_t lz() const {
+    return GetField<uint32_t>(VT_LZ, 0);
+  }
+  uint32_t seq() const {
+    return GetField<uint32_t>(VT_SEQ, 0);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<int32_t>(verifier, VT_EVENT, 4) &&
+           VerifyField<uint32_t>(verifier, VT_LZ, 4) &&
+           VerifyField<uint32_t>(verifier, VT_SEQ, 4) &&
+           verifier.EndTable();
+  }
+};
+
+struct HeliEventBuilder {
+  typedef HeliEvent Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_event(int32_t event) {
+    fbb_.AddElement<int32_t>(HeliEvent::VT_EVENT, event, 0);
+  }
+  void add_lz(uint32_t lz) {
+    fbb_.AddElement<uint32_t>(HeliEvent::VT_LZ, lz, 0);
+  }
+  void add_seq(uint32_t seq) {
+    fbb_.AddElement<uint32_t>(HeliEvent::VT_SEQ, seq, 0);
+  }
+  explicit HeliEventBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<HeliEvent> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<HeliEvent>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<HeliEvent> CreateHeliEvent(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    int32_t event = 0,
+    uint32_t lz = 0,
+    uint32_t seq = 0) {
+  HeliEventBuilder builder_(_fbb);
+  builder_.add_seq(seq);
+  builder_.add_lz(lz);
+  builder_.add_event(event);
+  return builder_.Finish();
+}
+
 inline bool VerifyMessage(::flatbuffers::Verifier &verifier, const void *obj, Message type) {
   switch (type) {
     case Message_NONE: {
@@ -2003,6 +2081,10 @@ inline bool VerifyMessage(::flatbuffers::Verifier &verifier, const void *obj, Me
     }
     case Message_MissionCanClear: {
       auto ptr = reinterpret_cast<const DynamiteMessage::MissionCanClear *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case Message_HeliEvent: {
+      auto ptr = reinterpret_cast<const DynamiteMessage::HeliEvent *>(obj);
       return verifier.VerifyTable(ptr);
     }
     default: return true;

@@ -53,8 +53,17 @@ namespace Dynamite {
         // partner reported that its mission objectives are done (svars.mis_canMissionClear)
         void SetPartnerCanClear(bool v);
         bool GetPartnerCanClear() const;
+        // shared support helicopter: partner's last heli call (sequence number + landing zone) and boarding
+        void SetPartnerHeliCall(uint32_t seq, uint32_t lz);
+        uint32_t GetPartnerHeliCallSeq() const;
+        uint32_t GetPartnerHeliCallLz() const;
+        void SetPartnerBoarded(bool v);
+        bool GetPartnerBoarded() const;
 
       private:
+        std::atomic<uint32_t> partnerHeliCallSeq{0};
+        std::atomic<uint32_t> partnerHeliCallLz{0};
+        std::atomic<bool> partnerBoarded{false};
         std::atomic<int32_t> partnerExfilKind{0};
         std::atomic<bool> partnerCanClear{false};
         bool sessionCreated = false;

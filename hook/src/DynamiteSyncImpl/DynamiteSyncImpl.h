@@ -93,6 +93,11 @@ namespace Dynamite {
         void SendMissionCanClear();
         static void HandleMissionCanClear(const DynamiteMessage::MessageWrapper *w);
 
+        // shared support helicopter: 1 = called to landing zone lz, 2 = boarded
+        void SendHeliEvent(int32_t event, uint32_t lz);
+        static void HandleHeliEvent(const DynamiteMessage::MessageWrapper *w);
+        uint32_t heliEventSeq = 0;
+
         void *steamUDPAddress = nullptr;
         void *steamUDPSocketInfo = nullptr;
         void *steamUDPSocket = nullptr;

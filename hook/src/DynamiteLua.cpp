@@ -347,7 +347,30 @@ namespace Dynamite {
         spdlog::info("{}", __PRETTY_FUNCTION__);
         g_hook->dynamiteCore.SetPartnerExfilKind(0);
         g_hook->dynamiteCore.SetPartnerCanClear(false);
+        g_hook->dynamiteCore.SetPartnerHeliCall(0, 0);
+        g_hook->dynamiteCore.SetPartnerBoarded(false);
         return 0;
+    }
+
+    // shared support helicopter: tell the partner we called the heli (event 1, lz) or boarded it (event 2)
+    int l_SendHeliEvent(lua_State *L) {
+        const auto event = static_cast<int32_t>(luaL_checkinteger(L, 1));
+        const auto lz = static_cast<uint32_t>(luaL_checknumber(L, 2));
+        g_hook->dynamiteSyncImpl.SendHeliEvent(event, lz);
+        return 0;
+    }
+
+    // partner's last heli call: returns sequence number (0 = none yet) and landing zone
+    int l_GetPartnerHeliCall(lua_State *L) {
+        lua_pushnumber(L, g_hook->dynamiteCore.GetPartnerHeliCallSeq());
+        lua_pushnumber(L, g_hook->dynamiteCore.GetPartnerHeliCallLz());
+        return 2;
+    }
+
+    // true once the partner boarded its heli (cleared at mission start)
+    int l_GetPartnerBoarded(lua_State *L) {
+        lua_pushboolean(L, g_hook->dynamiteCore.GetPartnerBoarded());
+        return 1;
     }
 
     // tell the partner that our mission's objectives are done (mission can be cleared)
@@ -481,6 +504,9 @@ namespace Dynamite {
             {"ResetExfilState", l_ResetExfilState},
             {"SendMissionCanClear", l_SendMissionCanClear},
             {"GetPartnerCanClear", l_GetPartnerCanClear},
+            {"SendHeliEvent", l_SendHeliEvent},
+            {"GetPartnerHeliCall", l_GetPartnerHeliCall},
+            {"GetPartnerBoarded", l_GetPartnerBoarded},
             {nullptr, nullptr},
         };
         luaI_openlib(L, "Dynamite", libFuncs, 0);

@@ -1633,6 +1633,7 @@ function e.Messages()
 	return Tpp.StrCode32Table({
 		Player = {
 			{ msg = "Dead", func = e.OnPlayerDead, option = { isExecGameOver = true } },
+			{ msg = "RideHelicopter", func = function() e.DynamiteOnRideHeli() end },
 			{
 				msg = "Exit",
 				sender = "outerZone",
@@ -2027,11 +2028,16 @@ function e.Messages()
 				msg = "CalledFromStandby",
 				sender = "SupportHeli",
 				func = function()
+					e.DynamiteHeliLog("CalledFromStandby")
+					local mirrored = e.DynamiteOnHeliCalled()
 					if e.GetMissionName() ~= "s10020" then
 						TppUI.ShowAnnounceLog("callHeliRecieved")
-						local e = TppSupportRequest.GetCallRescueHeliGmpCost()
-						TppTerminal.UpdateGMP({ gmp = -e, gmpCostType = TppDefine.GMP_COST_TYPE.CALL_HELLI })
-						svars.supportGmpCost = svars.supportGmpCost + e
+						-- a call mirrored from the partner is paid by the partner only
+						if not mirrored then
+							local e = TppSupportRequest.GetCallRescueHeliGmpCost()
+							TppTerminal.UpdateGMP({ gmp = -e, gmpCostType = TppDefine.GMP_COST_TYPE.CALL_HELLI })
+							svars.supportGmpCost = svars.supportGmpCost + e
+						end
 					end
 					TppSound.ClearOnDecendingLandingZoneJingleFlag()
 				end,
@@ -2039,6 +2045,7 @@ function e.Messages()
 			{
 				msg = "DescendToLandingZone",
 				func = function()
+					e.DynamiteHeliLog("DescendToLandingZone")
 					local e = e.CheckMissionClearOnOutOfMissionArea()
 					local n = svars.mis_canMissionClear
 					if e or n then
@@ -2051,9 +2058,13 @@ function e.Messages()
 			{
 				msg = "StartedPullingOut",
 				func = function()
+					e.DynamiteHeliLog("StartedPullingOut")
 					t("Timer_RemoveUserMarker", 1)
 				end,
 			},
+			{ msg = "StartedMoveToLandingZone", func = function() e.DynamiteHeliLog("StartedMoveToLandingZone") end },
+			{ msg = "LandedAtLandingZone", func = function() e.DynamiteHeliLog("LandedAtLandingZone") end },
+			{ msg = "ArrivedAtLandingZoneWaitPoint", func = function() e.DynamiteHeliLog("ArrivedAtLandingZoneWaitPoint") end },
 			{
 				msg = "LostControl",
 				func = function(e, n, i)
@@ -2689,6 +2700,7 @@ function e.StartJingleOnHelicopterClear()
 	TppSoundDaemon.SetMute("HeliClosing")
 end
 function e.MissionClearOrAbortOnHeliDoorClosed()
+	e.DynamiteHeliLog("HeliDoorClosed")
 	Dynamite.Log("heli door closed: defaultHeliClear=" .. tostring(mvars.mis_enableDefaultHeliMisionClear)
 		.. ", canMissionClear=" .. tostring(svars.mis_canMissionClear))
 	if not mvars.mis_enableDefaultHeliMisionClear then
@@ -3085,6 +3097,89 @@ function e.UpdateAtCanMissionClear(n, o)
 		end
 	end
 end
+-- dynamite step C measurement: log the support helicopter's route and position at each heli event.
+-- Everything is wrapped in pcall so a failing query can never break the mission script.
+function e.DynamiteHeliLog(event)
+	local heli = { type = "TppHeli2", index = 0 }
+	local okR, route = pcall(GameObject.SendCommand, heli, { id = "GetUsingRoute" })
+	local okP, pos = pcall(GameObject.SendCommand, heli, { id = "GetPosition" })
+	local p = "?"
+	if okP and pos then
+		local okF, s = pcall(function()
+			return string.format("%.1f %.1f %.1f", pos:GetX(), pos:GetY(), pos:GetZ())
+		end)
+		p = okF and s or tostring(pos)
+	end
+	local okL, lz = pcall(GameObject.SendCommand, heli, { id = "GetCurrentLandingZoneName" })
+	Dynamite.Log("heli: " .. tostring(event) .. " route=" .. (okR and tostring(route) or "?") .. " lz=" .. (okL and tostring(lz) or "?")
+		.. " (" .. (okL and type(lz) or "?") .. ") pos=" .. p)
+end
+-- dynamite shared support helicopter (Pequod): calls are mirrored to the partner's game by landing zone, and
+-- a heli with a player aboard waits on the ground until the partner has boarded (or is out / gone).
+e.DYN_HELI = { type = "TppHeli2", index = 0 }
+e.DYN_EMPTY_LZ = 3205930904 -- GetCurrentLandingZoneName when there is none (hash of "")
+function e.DynamiteHeliCoopActive()
+	return TppMain.IsCoop(vars.missionCode) and Dynamite.GetMemberCount() >= 2
+end
+-- from the CalledFromStandby handler. Returns true when this call was mirrored from the partner.
+function e.DynamiteOnHeliCalled()
+	if not e.DynamiteHeliCoopActive() then
+		return false
+	end
+	local ok, lz = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "GetCurrentLandingZoneName" })
+	if not ok or type(lz) ~= "number" or lz == 0 or lz == e.DYN_EMPTY_LZ then
+		Dynamite.Log("heli coop: called, but no landing zone known (" .. tostring(lz) .. "), not mirroring")
+		return false
+	end
+	if mvars.dyn_heliMirrorLz == lz then
+		mvars.dyn_heliMirrorLz = nil
+		Dynamite.Log("heli coop: mirrored call to lz " .. tostring(lz) .. " started, not sending back")
+		return true
+	end
+	Dynamite.Log("heli coop: called to lz " .. tostring(lz) .. ", telling partner")
+	Dynamite.SendHeliEvent(1, lz)
+	return false
+end
+-- from the Player RideHelicopter message (local player boarded)
+function e.DynamiteOnRideHeli()
+	if not e.DynamiteHeliCoopActive() then
+		return
+	end
+	Dynamite.SendHeliEvent(2, 0)
+	if Dynamite.GetPartnerBoarded() or Dynamite.GetPartnerExfilKind() > 0 then
+		Dynamite.Log("heli coop: boarded, partner already aboard or out, heli may leave")
+		return
+	end
+	pcall(GameObject.SendCommand, e.DYN_HELI, { id = "DisablePullOut" })
+	mvars.dyn_heliHeld = true
+	Dynamite.Log("heli coop: boarded, holding heli on the ground for partner")
+	TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_waiting_for_partner")
+end
+-- every frame (co-op missions), from DynamiteExfilUpdate
+function e.DynamiteHeliUpdate(resendDue)
+	local seq, lz = Dynamite.GetPartnerHeliCall()
+	if seq > 0 and seq ~= (mvars.dyn_heliCallSeq or 0) then
+		mvars.dyn_heliCallSeq = seq
+		local ok, cur = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "GetCurrentLandingZoneName" })
+		if ok and cur == lz then
+			Dynamite.Log("heli coop: partner called heli to lz " .. tostring(lz) .. ", ours already goes there")
+		else
+			mvars.dyn_heliMirrorLz = lz
+			local okC = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "CallToLandingZoneAtName", name = lz })
+			Dynamite.Log("heli coop: partner called heli to lz " .. tostring(lz) .. ", calling ours there (ok=" .. tostring(okC) .. ")")
+		end
+	end
+	if mvars.dyn_heliHeld then
+		if resendDue then
+			Dynamite.SendHeliEvent(2, 0)
+		end
+		if Dynamite.GetPartnerBoarded() or Dynamite.GetPartnerExfilKind() > 0 or Dynamite.GetMemberCount() < 2 then
+			pcall(GameObject.SendCommand, e.DYN_HELI, { id = "EnablePullOut" })
+			mvars.dyn_heliHeld = false
+			Dynamite.Log("heli coop: partner aboard / out / gone, releasing heli")
+		end
+	end
+end
 -- dynamite co-op exfiltration: the mission only ends once BOTH players are out.
 -- kind: 1 = helicopter, 2 = on foot out of the hot zone, 3 = fulton container (0 = cancelled, sent to partner)
 -- Returns true when the clear must wait for the partner; continueFn is called again once the partner is out
@@ -3144,6 +3239,7 @@ function e.DynamiteExfilUpdate()
 			TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_partner_back")
 		end
 	end
+	e.DynamiteHeliUpdate(resendDue)
 	if resendDue then
 		mvars.dyn_lastResend = now
 	end
@@ -4358,6 +4454,7 @@ function e.OnMissionStart()
     helpers.log("TppMission.OnMissionStart, mission code " .. tostring(vars.missionCode))
     -- new mission: forget the partner's exfiltration state from the previous one
     Dynamite.ResetExfilState()
+    Dynamite.Log("heli: mission start route=" .. tostring(gvars.heli_missionStartRoute))
 
 	if e.IsMissionStart() then
 		gvars.mis_quietCallCountOnMissionStart = vars.buddyCallCount[BuddyType.QUIET]

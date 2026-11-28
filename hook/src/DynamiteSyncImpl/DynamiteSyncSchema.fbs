@@ -15,7 +15,8 @@ union Message {
    SendBossQuietSetActionTask,
    SendBossQuietDamage,
    PlayerExfiltrated,
-   MissionCanClear
+   MissionCanClear,
+   HeliEvent
 }
 
 table MessageWrapper {
@@ -169,4 +170,14 @@ table PlayerExfiltrated {
 // helicopter counts as exfiltration (not abort) on both sides. Re-sent periodically; idempotent.
 table MissionCanClear {
     can_clear: bool;
+}
+
+// Shared support helicopter (Pequod).
+// event 1 = sender called its heli to landing zone `lz` (GetCurrentLandingZoneName value): the receiver calls its own heli there.
+// event 2 = sender boarded its heli; the receiver releases a heli it is holding on the ground for the partner.
+// seq increases with every event, so the same call twice is still seen as a new call.
+table HeliEvent {
+    event: int32;
+    lz: uint32;
+    seq: uint32;
 }
