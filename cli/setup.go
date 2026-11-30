@@ -102,6 +102,9 @@ func setupInstall(conf *config.Config) {
 		}
 	}
 
+	// Steam invites: master key + Right arrow opens the invite dialog
+	conf.EnsureInviteKey()
+
 	// no web page and no console window from now on: the game starts the local server itself
 	conf.Dynamite.SkipConfig = true
 	conf.Dynamite.DocsRead = true

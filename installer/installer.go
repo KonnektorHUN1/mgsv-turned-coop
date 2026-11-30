@@ -545,6 +545,7 @@ func Install(conf *config.Config) error {
 
 	buildVersion := util.GetVersionTime()
 	conf.Dynamite.Installed = true
+	conf.EnsureInviteKey() // Steam invite dialog on master key + Right arrow
 	if buildVersion > conf.Dynamite.Version {
 		conf.Dynamite.Version = buildVersion
 	}

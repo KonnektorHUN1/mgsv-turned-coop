@@ -165,6 +165,10 @@ function e.OnAllocate(n)
 	u = 0
 	TppUI.FadeOut(TppUI.FADE_SPEED.FADE_MOMENT, nil, nil)
 	TppSave.WaitingAllEnqueuedSaveOnStartMission()
+	-- Steam invite: not ready in any mission while loading (set again in OnMissionCanStart)
+	if Dynamite.IsHost() then
+		pcall(Dynamite.SetLobbyReady, 0)
+	end
 	if TppMission.IsFOBMission(vars.missionCode) then
 		TppMission.SetFOBMissionFlag() -- crashes 10033
 		TppGameStatus.Set("Mission", "S_IS_ONLINE")
@@ -637,6 +641,10 @@ function e.OnMissionCanStart()
 
 	if e.IsCoop(vars.missionCode) then
 		Dynamite.AcceptMarkerRequests()
+		-- Steam invite: tell a client in our lobby that it can connect now
+		if Dynamite.IsHost() then
+			pcall(Dynamite.SetLobbyReady, vars.missionCode)
+		end
 	end
 end
 function e.OnMissionGameStart(n)

@@ -15,6 +15,20 @@ import (
 
 var Filename = "./dynamite/dynamite.ini"
 
+// InviteKey opens the Steam invite dialog for the co-op lobby (master key + Right arrow).
+var InviteKey = Key{Name: "RIGHT", Module: "Dynamite", Function: "OpenInviteDialog"}
+
+// EnsureInviteKey binds InviteKey in configs made before it existed, unless RIGHT is already used.
+func (c *Config) EnsureInviteKey() bool {
+	for _, k := range c.Keys {
+		if k.Name == InviteKey.Name {
+			return false
+		}
+	}
+	c.Keys = append(c.Keys, InviteKey)
+	return true
+}
+
 var PlayerPadKeys = map[string]bool{
 	"DECIDE":                true,
 	"STANCE":                true,
@@ -213,6 +227,7 @@ func (c *Config) Default() error {
 			Module:   "Dynamite",
 			Function: "WarpToPartner",
 		},
+		InviteKey,
 	}
 
 	c.Keys = keys

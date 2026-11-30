@@ -23,6 +23,7 @@
 
 #include "DynamiteHook.h"
 #include "DynamiteLua.h"
+#include "SteamLobby.h"
 
 namespace Dynamite {
     void Dynamite::AbortHandler(int signal_number) {
@@ -173,6 +174,7 @@ namespace Dynamite {
         SetFuncPtrs();
         ReadConfig();
         StartMasterServer();
+        SteamLobby::ParseCommandLine();
         CreateHooks();
         dynamiteCore.WithConfig(&cfg);
     }

@@ -5,6 +5,7 @@
 #include "lua/lua.h"
 #include "memtag.h"
 #include "spdlog/spdlog.h"
+#include "SteamLobby.h"
 
 namespace Dynamite {
     // TppMain.lua, called automatically on mission start
@@ -373,6 +374,39 @@ namespace Dynamite {
         return 1;
     }
 
+    // Steam invites (SteamLobby): called every frame from TppMission.Update, also in the ACC.
+    // Returns the next lobby event (SteamLobby::Event) for an on-screen message, 0 if none.
+    int l_LobbyUpdate(lua_State *L) {
+        lua_pushinteger(L, SteamLobby::Update());
+        return 1;
+    }
+
+    // key binding: open the Steam overlay's invite dialog for our lobby
+    int l_OpenInviteDialog(lua_State *L) {
+        if (!SteamLobby::OpenInviteDialog()) {
+            spdlog::warn("lobby: no lobby yet, cannot open the invite dialog");
+        }
+        return 0;
+    }
+
+    // true when we joined someone else's lobby through an invite (client role)
+    int l_IsLobbyClient(lua_State *L) {
+        lua_pushboolean(L, SteamLobby::IsClient());
+        return 1;
+    }
+
+    // host: publish the mission it is ready in (0 = none)
+    int l_SetLobbyReady(lua_State *L) {
+        SteamLobby::SetHostReadyMission((int)luaL_checkinteger(L, 1));
+        return 0;
+    }
+
+    // client: the mission the host is ready in (0 = none)
+    int l_GetHostReadyMission(lua_State *L) {
+        lua_pushinteger(L, SteamLobby::GetHostReadyMission());
+        return 1;
+    }
+
     // tell the partner that our mission's objectives are done (mission can be cleared)
     int l_SendMissionCanClear(lua_State *L) {
         g_hook->dynamiteSyncImpl.SendMissionCanClear();
@@ -507,6 +541,11 @@ namespace Dynamite {
             {"SendHeliEvent", l_SendHeliEvent},
             {"GetPartnerHeliCall", l_GetPartnerHeliCall},
             {"GetPartnerBoarded", l_GetPartnerBoarded},
+            {"LobbyUpdate", l_LobbyUpdate},
+            {"OpenInviteDialog", l_OpenInviteDialog},
+            {"IsLobbyClient", l_IsLobbyClient},
+            {"SetLobbyReady", l_SetLobbyReady},
+            {"GetHostReadyMission", l_GetHostReadyMission},
             {nullptr, nullptr},
         };
         luaI_openlib(L, "Dynamite", libFuncs, 0);

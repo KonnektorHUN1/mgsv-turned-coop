@@ -62,6 +62,36 @@
       "lang_id": "dynamite_exfil_partner_back",
       "color": 5,
       "value": "Partner went back into the hot zone"
+    },
+    {
+      "lang_id": "dynamite_lobby_ready",
+      "color": 5,
+      "value": "Co-op lobby open: invite your partner (Steam overlay or V + Right)"
+    },
+    {
+      "lang_id": "dynamite_lobby_joined",
+      "color": 5,
+      "value": "Joined the host's co-op lobby: wait in the ACC until the host is in the mission"
+    },
+    {
+      "lang_id": "dynamite_lobby_partner_joined",
+      "color": 5,
+      "value": "Partner joined your co-op lobby: start the mission"
+    },
+    {
+      "lang_id": "dynamite_lobby_partner_left",
+      "color": 5,
+      "value": "Partner left the co-op lobby"
+    },
+    {
+      "lang_id": "dynamite_lobby_connecting",
+      "color": 5,
+      "value": "Host is in the mission: connecting..."
+    },
+    {
+      "lang_id": "dynamite_lobby_join_failed",
+      "color": 5,
+      "value": "Could not join the co-op lobby"
     }
   ]
 }

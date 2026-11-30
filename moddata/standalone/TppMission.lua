@@ -2772,6 +2772,7 @@ function e.Update()
 	local n = mvars
 	local i = svars
 	local s = e.GetMissionName()
+	e.DynamiteLobbyUpdate()
 	e.DynamiteExfilUpdate()
 	if n.mis_needSetCanMissionClear then
 		e._SetCanMissionClear()
@@ -3256,6 +3257,49 @@ function e.DynamiteHoldExfil(kind, continueFn)
 		TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_waiting_for_partner")
 	end
 	return true
+end
+-- dynamite Steam invites: every player has a friends-only Steam lobby; accepting an invite joins the host's.
+-- Called every frame from e.Update(), in missions and in the ACC.
+e.DYN_LOBBY_MESSAGES = {
+	[1] = "dynamite_lobby_ready",
+	[2] = "dynamite_lobby_joined",
+	[3] = "dynamite_lobby_partner_joined",
+	[4] = "dynamite_lobby_partner_left",
+	[5] = "dynamite_lobby_join_failed",
+}
+e.DYN_LOBBY_RETRY = 10 -- s between automatic connection attempts of the client
+function e.DynamiteLobbyUpdate()
+	local ok, ev = pcall(Dynamite.LobbyUpdate)
+	if not ok then
+		return
+	end
+	local langId = e.DYN_LOBBY_MESSAGES[ev]
+	if langId then
+		Dynamite.Log("lobby: event " .. tostring(ev) .. " (" .. langId .. ")")
+		TppUiCommand.AnnounceLogViewLangId(langId)
+	end
+	-- client from an invite: connect by itself once the host is in its mission (replaces V + Up)
+	if not Dynamite.IsLobbyClient() then
+		return
+	end
+	local hostMission = Dynamite.GetHostReadyMission()
+	if hostMission == 0 or Dynamite.GetMemberCount() >= 2 then
+		return
+	end
+	if not (e.IsHelicopterSpace(vars.missionCode) or vars.missionCode == hostMission) then
+		return
+	end
+	local now = Time.GetRawElapsedTimeSinceStartUp()
+	if now - (e.dyn_lobbyLastTry or -1000) < e.DYN_LOBBY_RETRY then
+		return
+	end
+	e.dyn_lobbyLastTry = now
+	if e.dyn_lobbyAnnouncedMission ~= hostMission then
+		e.dyn_lobbyAnnouncedMission = hostMission
+		TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_connecting")
+	end
+	Dynamite.Log("lobby: host ready in mission " .. tostring(hostMission) .. ", connecting (we are in " .. tostring(vars.missionCode) .. ")")
+	Dynamite.CreateClientSession()
 end
 -- called every frame from e.Update()
 function e.DynamiteExfilUpdate()
