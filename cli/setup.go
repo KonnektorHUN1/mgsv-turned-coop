@@ -69,6 +69,7 @@ func setupInstall(conf *config.Config) {
 		role = "host"
 	}
 	fmt.Printf("Current role: %s\n", role)
+	fmt.Println("With a Steam invite the role is set automatically (whoever invites hosts); this is only the default.")
 	switch strings.ToLower(ask("Are you the host? Type y for host, n for client, or press Enter to keep: ")) {
 	case "y", "yes":
 		conf.Coop.Host = true
@@ -85,8 +86,9 @@ func setupInstall(conf *config.Config) {
 			fmt.Println()
 			fmt.Printf("Host's Steam ID (17 digits, starts with 7656). Current: %s\n", cur)
 			fmt.Println("The host finds it in Steam: click the account name at the top right, Account details.")
-			in := ask("Type it, or press Enter to keep the current one: ")
-			if in == "" && conf.Coop.HostSteamID != 0 {
+			fmt.Println("Only needed if you don't use Steam invites.")
+			in := ask("Type it, or press Enter to keep the current one / skip: ")
+			if in == "" {
 				break
 			}
 			id, err := strconv.ParseUint(in, 10, 64)
