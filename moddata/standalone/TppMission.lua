@@ -1633,6 +1633,7 @@ function e.Messages()
 	return Tpp.StrCode32Table({
 		Player = {
 			{ msg = "Dead", func = e.OnPlayerDead, option = { isExecGameOver = true } },
+			{ msg = "LandingFromHeli", func = function() e.DynamiteOnLandingFromHeli() end },
 			{
 				msg = "Exit",
 				sender = "outerZone",
@@ -3271,12 +3272,31 @@ e.DYN_LOBBY_MESSAGES = {
 }
 e.DYN_LOBBY_RETRY = 10 -- s between automatic connection attempts of the client
 e.DYN_LOBBY_HANDSHAKE_TIMEOUT = 40 -- s a started connection may take before the client resets it and tries again
-e.DYN_HOST_READY_DELAY = 15 -- s after the host's mission game start before clients are told to connect
+e.DYN_HOST_READY_DELAY = 15 -- s after the host's mission game start before clients are told to connect (on foot)
+e.DYN_HOST_READY_FALLBACK = 120 -- s, helicopter insertion: if LandingFromHeli never comes
 -- host, from TppMain.OnMissionGameStart: publish "ready in this mission" a little later (loading must be over)
 function e.DynamiteHostReadySoon()
-	e.dyn_hostReadyAt = Time.GetRawElapsedTimeSinceStartUp() + e.DYN_HOST_READY_DELAY
+	local now = Time.GetRawElapsedTimeSinceStartUp()
 	e.dyn_hostReadyMission = vars.missionCode
-	Dynamite.Log("lobby: host mission started, ready for clients in " .. tostring(e.DYN_HOST_READY_DELAY) .. " s")
+	if (gvars.heli_missionStartRoute or 0) ~= 0 then
+		-- helicopter insertion: the client can only connect once the host has landed (tests 2026-11-30);
+		-- LandingFromHeli brings this forward, the long delay is only a fallback
+		e.dyn_hostWaitLanding = true
+		e.dyn_hostReadyAt = now + e.DYN_HOST_READY_FALLBACK
+		Dynamite.Log("lobby: host mission started by helicopter, ready for clients once landed")
+	else
+		e.dyn_hostWaitLanding = false
+		e.dyn_hostReadyAt = now + e.DYN_HOST_READY_DELAY
+		Dynamite.Log("lobby: host mission started, ready for clients in " .. tostring(e.DYN_HOST_READY_DELAY) .. " s")
+	end
+end
+-- Player "LandingFromHeli": the host stepped out of the insertion helicopter
+function e.DynamiteOnLandingFromHeli()
+	if e.dyn_hostWaitLanding and e.dyn_hostReadyAt then
+		e.dyn_hostWaitLanding = false
+		e.dyn_hostReadyAt = Time.GetRawElapsedTimeSinceStartUp() + 1
+		Dynamite.Log("lobby: host landed, ready for clients")
+	end
 end
 function e.DynamiteLobbyUpdate()
 	local ok, ev = pcall(Dynamite.LobbyUpdate)
@@ -3353,8 +3373,15 @@ function e.DynamiteOnSelectLandPoint(missionCode, heliRoute, layoutCode, cluster
 	if not e.IsHelicopterSpace(vars.missionCode) or not TppMain.IsCoop(missionCode) then
 		return
 	end
+	local args = table.concat({ tostring(missionCode), tostring(heliRoute), tostring(layoutCode), tostring(clusterCategory) }, ",")
+	local now = Time.GetRawElapsedTimeSinceStartUp()
+	if args == e.dyn_lastSelectArgs and now - (e.dyn_lastSelectTime or -100) < 2 then
+		return -- the same message delivered a second time
+	end
+	e.dyn_lastSelectArgs = args
+	e.dyn_lastSelectTime = now
 	e.dyn_selectSeq = (e.dyn_selectSeq or 0) + 1
-	local v = table.concat({ tostring(e.dyn_selectSeq), tostring(missionCode), tostring(heliRoute), tostring(layoutCode), tostring(clusterCategory) }, ",")
+	local v = tostring(e.dyn_selectSeq) .. "," .. args
 	Dynamite.SetLobbyData("dyn_select", v)
 	Dynamite.Log("lobby: host picked landing point " .. v)
 end
@@ -3388,9 +3415,14 @@ function e.DynamiteFollowHost(hostMission, now)
 	e.dyn_selectApplied = v
 	Dynamite.Log("lobby: following the host into mission " .. tostring(missionCode) .. " (" .. v .. ")")
 	TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_follow_host")
-	e.dyn_replayingSelect = true
-	local ok, err = pcall(TppMain.OnMessage, nil, e.dyn_scTerminal or Fox.StrCode32("Terminal"), e.dyn_scSelectLandPoint or Fox.StrCode32("MbDvcActSelectLandPoint"), missionCode, heliRoute, layoutCode, clusterCategory)
-	e.dyn_replayingSelect = false
+	-- do what the ACC's own landing point handler does: remember the pick and fade out; the ACC sequence's
+	-- "EndFadeOut" handler (sender "OnSelectLandingPoint") then sets the next mission and helicopter route and
+	-- opens the mission preparation screen, exactly as for a pick on the iDroid map
+	mvars.heliSequence_startFobSneaking = false
+	mvars.heliSequence_nextMissionCode = missionCode
+	mvars.heliSequence_heliRoute = heliRoute
+	mvars.heliSequence_clusterCategory = clusterCategory
+	local ok, err = pcall(TppUI.FadeOut, TppUI.FADE_SPEED.FADE_HIGHESTSPEED, "OnSelectLandingPoint")
 	if not ok then
 		Dynamite.Log("lobby: following the host failed: " .. tostring(err))
 	end
