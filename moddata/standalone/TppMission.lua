@@ -2275,6 +2275,7 @@ function e.OnPlayerDead(s, n)
 	--end
 end
 function e.OnEndMissionPreparation(n, s)
+	n = e.DynamiteDeployTime(n)
 	mvars.mis_selectedDeployTime = n
 	if gvars.mis_nextMissionCodeForEmergency == 0 then
 		local i
@@ -3343,12 +3344,9 @@ function e.DynamiteLobbyUpdate()
 	end
 	local hostMission = Dynamite.GetHostReadyMission()
 	e.DynamitePrepUpdate(now, hostMission)
-	if e.dyn_prepRetryAnnounce then
-		local okSeq, seq = pcall(TppSequence.GetCurrentSequenceName)
-		if okSeq and seq == "Seq_Game_MainGame" then
-			e.dyn_prepRetryAnnounce = false
-			TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_prep_retry")
-		end
+	if e.dyn_prepRetryAnnounce and not e.dyn_inPrep then
+		e.dyn_prepRetryAnnounce = false
+		TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_prep_retry")
 	end
 	if hostMission == 0 then
 		return
@@ -3512,21 +3510,51 @@ function e.DynamiteOnPrepEnd(deployTime)
 	Dynamite.SetLobbyData("dyn_deploy", tostring(deployTime))
 	Dynamite.Log("lobby: host confirmed the loadout, deployment time " .. tostring(deployTime))
 end
-function e.DynamitePrepUpdate(now, hostMission)
-	if not e.IsHelicopterSpace(vars.missionCode) then
+-- partner, from OnEndMissionPreparation (the ACC passes the deployment time picked in the loadout screen)
+function e.DynamiteDeployTime(deployTime)
+	local ok, isClient = pcall(Dynamite.IsLobbyClient)
+	if not ok or not isClient then
+		return deployTime
+	end
+	local hostTime = tonumber(Dynamite.GetLobbyData("dyn_deploy"))
+	if hostTime == nil then
+		return deployTime
+	end
+	Dynamite.Log("lobby: deployment time " .. tostring(deployTime) .. " -> host's " .. tostring(hostTime))
+	return hostTime
+end
+-- from TppMain.OnMessage: is the loadout screen open, and is it on its main page (not in a sub-menu)?
+function e.DynamiteOnUIMessage(category, msg)
+	if not e.dyn_scPrepStart then
+		e.dyn_scUI = e.dyn_scUI or Fox.StrCode32("UI")
+		e.dyn_scPrepStart = Fox.StrCode32("MissionPrep_Start")
+		e.dyn_scPrepEndMsg = Fox.StrCode32("MissionPrep_End")
+		e.dyn_scPrepAbort = Fox.StrCode32("MissionPrep_Abort")
+		e.dyn_scPrepStartEdit = Fox.StrCode32("MissionPrep_StartEdit")
+		e.dyn_scPrepEndEdit = Fox.StrCode32("MissionPrep_EndEdit")
+	end
+	if category ~= e.dyn_scUI then
 		return
 	end
-	local okSeq, seq = pcall(TppSequence.GetCurrentSequenceName)
-	if not okSeq then
+	if msg == e.dyn_scPrepStart then
+		e.dyn_inPrep = true
+		e.dyn_prepEditing = false
+	elseif msg == e.dyn_scPrepEndMsg or msg == e.dyn_scPrepAbort then
+		e.dyn_inPrep = false
+		e.dyn_prepEditing = false
+	elseif msg == e.dyn_scPrepStartEdit then
+		e.dyn_prepEditing = true
+	elseif msg == e.dyn_scPrepEndEdit then
+		e.dyn_prepEditing = false
+	end
+end
+function e.DynamitePrepUpdate(now, hostMission)
+	if not e.IsHelicopterSpace(vars.missionCode) then
+		e.dyn_inPrep = false
 		return
 	end
 	local deploy = tonumber(Dynamite.GetLobbyData("dyn_deploy"))
-	-- confirmed by hand: still use the host's deployment time
-	if deploy and seq == "Seq_Game_MissionPreparationEnd" and mvars.heliSpace_selectedDeployTime ~= deploy then
-		mvars.heliSpace_selectedDeployTime = deploy
-		Dynamite.Log("lobby: deployment time set to the host's (" .. tostring(deploy) .. ")")
-	end
-	if seq ~= "Seq_Game_MissionPreparationTop" then
+	if not e.dyn_inPrep or e.dyn_prepEditing then
 		e.dyn_prepConnectedAt = nil
 		e.dyn_prepReadySince = nil
 		return
@@ -3539,6 +3567,7 @@ function e.DynamitePrepUpdate(now, hostMission)
 			e.dyn_prepConnectedAt = nil
 			mvars.heliSpace_selectedDeployTime = deploy
 			Dynamite.Log("lobby: connected in the loadout screen, confirming with the host's deployment time " .. tostring(deploy))
+			e.dyn_inPrep = false
 			TppSequence.SetNextSequence("Seq_Game_MissionPreparationEnd")
 		end
 		return
@@ -3555,6 +3584,7 @@ function e.DynamitePrepUpdate(now, hostMission)
 		e.dyn_prepGaveUpPick = e.dyn_selectApplied
 		e.dyn_selectApplied = nil
 		Dynamite.Log("lobby: no connection from the loadout screen after " .. tostring(e.DYN_PREP_CONNECT_GIVEUP) .. " s, backing out to the ACC to connect")
+		e.dyn_inPrep = false
 		TppMission.OnAbortMissionPreparation()
 		TppUI.FadeOut(TppUI.FADE_SPEED.FADE_HIGHESTSPEED, "OnMissionPreparationAbort")
 		e.dyn_prepRetryAnnounce = true

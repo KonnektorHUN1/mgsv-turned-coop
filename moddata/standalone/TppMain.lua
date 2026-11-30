@@ -917,6 +917,10 @@ function e.OnMessage(n, e, i, a, p, t, o)
 	if TppMission.DynamiteIsPrepEnd and TppMission.DynamiteIsPrepEnd(e, i) then
 		pcall(TppMission.DynamiteOnPrepEnd, a)
 	end
+	-- co-op: track whether the loadout screen is open (for the partner's automatic confirm)
+	if TppMission.DynamiteOnUIMessage then
+		pcall(TppMission.DynamiteOnUIMessage, e, i)
+	end
 	local n = mvars
 	local s = ""
 	local T
