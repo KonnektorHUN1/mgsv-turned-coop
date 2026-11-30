@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <thread>
 
 #include "Config.h"
 #include "Messagebox.h"
@@ -62,6 +63,42 @@ namespace Dynamite {
         }
 
         cfg.Log();
+    }
+
+    // The local master server used to run in the launcher's console window, which had to stay open while playing.
+    // Setup now copies the launcher to dynamite/dynamite-server.exe; start it hidden here, so pressing Play in Steam
+    // is enough. It exits by itself when the game exits, and quits at once if a server is already running (an
+    // old-style launcher window). Done on a separate thread so CreateProcess does not run under the loader lock;
+    // the result goes to its own small file because the main logger is single-threaded.
+    void Dynamite::StartMasterServer() const {
+        if (cfg.MasterServerURL.rfind("http://127.0.0.1:6667/", 0) != 0) {
+            spdlog::info("remote master server configured, not starting the local one");
+            return;
+        }
+        const auto gameDir = std::filesystem::current_path();
+        const auto exe = gameDir / "dynamite" / "dynamite-server.exe";
+        if (!std::filesystem::exists(exe)) {
+            spdlog::warn("{} not found: run the setup exe once, or keep the launcher window open while playing", exe.string());
+            return;
+        }
+        spdlog::info("starting local master server in the background: {}", exe.string());
+        const DWORD pid = GetCurrentProcessId();
+        std::thread([exe, gameDir, pid]() {
+            std::wstring cmd = L"\"" + exe.wstring() + L"\" -server -gamePid " + std::to_wstring(pid);
+            STARTUPINFOW si{};
+            si.cb = sizeof(si);
+            PROCESS_INFORMATION pi{};
+            const BOOL ok = CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                                           gameDir.wstring().c_str(), &si, &pi);
+            std::ofstream out(gameDir / "dynamite" / "server-start.txt", std::ios::trunc);
+            if (ok) {
+                out << "started dynamite-server.exe, pid " << pi.dwProcessId << '\n';
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+            } else {
+                out << "CreateProcess failed, error " << GetLastError() << '\n';
+            }
+        }).detach();
     }
 
     void Dynamite::RebaseAddresses() {
@@ -135,6 +172,7 @@ namespace Dynamite {
         RebaseAddresses();
         SetFuncPtrs();
         ReadConfig();
+        StartMasterServer();
         CreateHooks();
         dynamiteCore.WithConfig(&cfg);
     }

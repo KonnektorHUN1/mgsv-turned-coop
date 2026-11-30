@@ -41,6 +41,9 @@ namespace Dynamite {
 
         void ReadConfig();
 
+        // starts dynamite/dynamite-server.exe -server (the local master server) in the background
+        void StartMasterServer() const;
+
         void SetFuncPtrs();
 
         static void AbortHandler(int signal_number);

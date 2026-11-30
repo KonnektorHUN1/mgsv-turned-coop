@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -27,6 +28,12 @@ func Run() {
 	flag.BoolVar(&installNow, "installNow", false, "install now")
 	flag.BoolVar(&forceInstall, "forceInstall", false, "force install")
 	flag.BoolVar(&installAndExit, "installAndExit", false, "install and exit")
+	serverMode := false
+	gamePid := 0
+	webUI := false
+	flag.BoolVar(&serverMode, "server", false, "run only the local master server in the background (started by the game)")
+	flag.IntVar(&gamePid, "gamePid", 0, "with -server: exit when this process (the game) exits")
+	flag.BoolVar(&webUI, "webui", false, "use the old web page setup instead of the console setup")
 
 	flag.Usage = func() {
 		fmt.Println("dynamite, MGSV:TPP co-op mod")
@@ -45,6 +52,18 @@ func Run() {
 	}
 
 	flag.Parse()
+
+	if serverMode {
+		// a server is already running (started by an earlier game start or an old-style launcher window):
+		// quit before touching its log file
+		if serverRunning() {
+			return
+		}
+		// no console: log to a file next to the other Dynamite files
+		if f, err := os.OpenFile(filepath.Join("dynamite", "server.log"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0666); err == nil {
+			slog.SetDefault(slog.New(slog.NewTextHandler(f, nil)))
+		}
+	}
 
 	slog.Info("dynamite, MGSV:TPP co-op mod", "version", vers.Tag, "commit", vers.Commit, "build time", vers.Date, "dirty", vers.Dirty)
 
@@ -74,6 +93,16 @@ func Run() {
 		var a []byte
 		_, _ = fmt.Scanln(&a)
 		os.Exit(1)
+	}
+
+	if serverMode {
+		runServer(&conf, gamePid)
+		return
+	}
+
+	if !installNow && !webUI {
+		runSetup(&conf)
+		return
 	}
 
 	if installNow {
@@ -120,6 +149,9 @@ func Run() {
 						handlers.InstallStat.Error = ""
 						handlers.InstallStat.Done = true
 						slog.Info("installed data")
+						if err = copySelf(ServerExe); err != nil {
+							slog.Error("copy background server exe", "error", err.Error())
+						}
 						slog.Info("done")
 						if installAndExit {
 							slog.Info("Exiting per user request")

@@ -555,3 +555,48 @@ func Install(conf *config.Config) error {
 
 	return nil
 }
+
+// Uninstall puts the game's original master/0/00.dat back (from the 00.dat.vendor backup made on install) and
+// removes the hook and the helper scripts the installer created. Saves and dynamite/ (config, logs) stay.
+func Uninstall() error {
+	if vendorExists() {
+		if !vendorValid(vendor00) {
+			return fmt.Errorf("the backup %s is not an original game file; use Steam's Verify integrity instead", vendor00)
+		}
+		src, err := os.Open(vendor00)
+		if err != nil {
+			return err
+		}
+		tmp := plain00 + ".restore"
+		dst, err := os.Create(tmp)
+		if err != nil {
+			_ = src.Close()
+			return err
+		}
+		if _, err = dst.ReadFrom(src); err != nil {
+			_ = src.Close()
+			_ = dst.Close()
+			return err
+		}
+		_ = src.Close()
+		if err = dst.Close(); err != nil {
+			return err
+		}
+		if err = os.Rename(tmp, plain00); err != nil {
+			return err
+		}
+		if err = os.Remove(vendor00); err != nil {
+			slog.Warn("cannot remove backup", "path", vendor00, "error", err.Error())
+		}
+		slog.Info("restored original 00.dat")
+	} else {
+		slog.Warn("no 00.dat backup found, 00.dat left as it is", "path", vendor00)
+	}
+
+	for _, p := range []string{"dinput8.dll", filepath.Join("lua", "LIP.lua"), filepath.Join("lua", "helpers.lua")} {
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove %s: %w", p, err)
+		}
+	}
+	return nil
+}
