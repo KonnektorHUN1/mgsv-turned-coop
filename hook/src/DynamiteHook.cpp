@@ -1061,6 +1061,8 @@ namespace Dynamite {
         if (msgID == MESSAGE_DISCONNECT_FROM_HOST) {
             spdlog::info("{}, disconnect from host", __PRETTY_FUNCTION__);
             g_hook->dynamiteSyncImpl.Stop();
+            // forget the dead session so the client can connect again (automatically or with the key)
+            g_hook->dynamiteCore.ResetState();
         }
 
         return FoxImplMessage2MessageBox2ImplSendMessageToSubscribers(MessageBox2Impl, ErrorCode, msgID, MessageArgs);

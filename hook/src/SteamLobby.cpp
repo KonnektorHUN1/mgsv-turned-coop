@@ -8,6 +8,8 @@
 #include <chrono>
 #include <cstring>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 // Uses the flat C API of the game's own steam_api64.dll (an older Steamworks SDK: SteamFriends015,
@@ -19,6 +21,11 @@
 // { Run(param, ioFailure, apiCall), Run(param), GetCallbackSizeBytes }. The table is built by hand here
 // because this DLL is compiled with GCC. The game calls SteamAPI_RunCallbacks on its main thread, the same
 // thread that runs Lua, so the state below is only touched from that thread.
+//
+// Invites are Steam GAME invites ("Invite to Game" / "Join Game"), not lobby invites: the game reacts to lobby
+// invites itself with an "accept MGO invite?" prompt. Our lobby is invisible to Steam's friends UI; the way in is
+// the rich presence "connect" string "+dyn_lobby <lobby id>", which Steam hands to the invited game
+// (GameRichPresenceJoinRequested_t) or puts on the command line when it starts the game for the invite.
 
 namespace Dynamite {
     namespace SteamLobby {
@@ -30,15 +37,20 @@ namespace Dynamite {
             using SetLobbyDataFn = bool (*)(void *, uint64_t, const char *, const char *);
             using GetLobbyDataFn = const char *(*)(void *, uint64_t, const char *);
             using GetLobbyOwnerFn = uint64_t (*)(void *, uint64_t);
-            using InviteDialogFn = void (*)(void *, uint64_t);
             using GetSteamIDFn = uint64_t (*)(void *);
             using RegisterCallbackFn = void (*)(void *, int);
+            using SetRichPresenceFn = bool (*)(void *, const char *, const char *);
+            using InviteUserToGameFn = bool (*)(void *, uint64_t, const char *);
+            using ActivateOverlayFn = void (*)(void *, const char *);
 
             constexpr int k_iLobbyCreated = 513;          // LobbyCreated_t
             constexpr int k_iLobbyEnter = 504;            // LobbyEnter_t
             constexpr int k_iLobbyChatUpdate = 506;       // LobbyChatUpdate_t
-            constexpr int k_iGameLobbyJoinRequested = 333; // GameLobbyJoinRequested_t
-            constexpr int k_ELobbyTypeFriendsOnly = 1;
+            constexpr int k_iGameLobbyJoinRequested = 333; // GameLobbyJoinRequested_t (lobby invites, fallback)
+            constexpr int k_iGameRichPresenceJoinRequested = 337; // GameRichPresenceJoinRequested_t (game invites)
+            constexpr int k_ELobbyTypeInvisible = 3; // joinable by id, not shown in Steam's friends UI
+            const char *kConnectPrefix = "+dyn_lobby ";
+            const std::filesystem::path kPartnerFile = std::filesystem::path("dynamite") / "last-partner.txt";
             constexpr int k_EResultOK = 1;
             constexpr uint32_t k_EChatRoomEnterResponseSuccess = 1;
             constexpr uint32_t k_EChatMemberStateChangeEntered = 1;
@@ -54,9 +66,11 @@ namespace Dynamite {
                 SetLobbyDataFn setLobbyData = nullptr;
                 GetLobbyDataFn getLobbyData = nullptr;
                 GetLobbyOwnerFn getLobbyOwner = nullptr;
-                InviteDialogFn inviteDialog = nullptr;
                 GetSteamIDFn getSteamID = nullptr;
                 RegisterCallbackFn registerCallback = nullptr;
+                SetRichPresenceFn setRichPresence = nullptr;
+                InviteUserToGameFn inviteUserToGame = nullptr;
+                ActivateOverlayFn activateOverlay = nullptr;
             } api;
 
             struct State {
@@ -69,6 +83,7 @@ namespace Dynamite {
                 uint64_t inviter = 0;      // who invited us (fallback for the host id)
                 uint64_t joining = 0;      // JoinLobby sent for this lobby
                 uint64_t partner = 0;
+                uint64_t lastPartner = 0;   // remembered between game starts (dynamite/last-partner.txt)
                 bool announcedReady = false;
                 std::deque<int> events;
             } st;
@@ -91,6 +106,42 @@ namespace Dynamite {
             bool ValidSteamID(uint64_t id) { return id >= 0x0110000100000000ULL && id <= 0x01100001FFFFFFFFULL; }
 
             void Push(int e) { st.events.push_back(e); }
+
+            std::string ConnectString() { return std::string(kConnectPrefix) + std::to_string(st.lobby); }
+
+            // "Join Game" / "Invite to Game" in Steam use this; only while we are in our own lobby
+            void UpdateRichPresence() {
+                const auto v = (st.lobby != 0 && st.own) ? ConnectString() : std::string();
+                api.setRichPresence(api.friends, "connect", v.c_str());
+            }
+
+            void RememberPartner(uint64_t id) {
+                if (!ValidSteamID(id) || id == st.lastPartner) {
+                    return;
+                }
+                st.lastPartner = id;
+                std::ofstream f(kPartnerFile, std::ios::trunc);
+                f << id << '\n';
+            }
+
+            void LoadPartner() {
+                std::ifstream f(kPartnerFile);
+                uint64_t id = 0;
+                if (f >> id && ValidSteamID(id)) {
+                    st.lastPartner = id;
+                }
+            }
+
+            // "+dyn_lobby <id>" (game invite) or "+connect_lobby <id>" (lobby invite) anywhere in the text
+            uint64_t ParseLobbyFrom(const std::string &text) {
+                for (const char *key : {"+dyn_lobby", "+connect_lobby"}) {
+                    const auto pos = text.find(key);
+                    if (pos != std::string::npos) {
+                        return std::strtoull(text.c_str() + pos + std::strlen(key), nullptr, 10);
+                    }
+                }
+                return 0;
+            }
 
             void BecomeClientOf(uint64_t host) {
                 if (!ValidSteamID(host)) {
@@ -121,7 +172,8 @@ namespace Dynamite {
                 st.own = true;
                 api.setLobbyData(api.matchmaking, id, "dyn", "1");
                 api.setLobbyData(api.matchmaking, id, "dyn_mission", "0");
-                spdlog::info("lobby: our friends-only lobby {} is open", id);
+                UpdateRichPresence();
+                spdlog::info("lobby: our lobby {} is open (game invites: {})", id, ConnectString());
                 if (!st.announcedReady) {
                     st.announcedReady = true;
                     Push(EventLobbyReady);
@@ -149,6 +201,8 @@ namespace Dynamite {
                 }
                 st.partner = host;
                 spdlog::info("lobby: joined lobby {} of host {}", id, host);
+                UpdateRichPresence(); // nobody joins a client
+                RememberPartner(host);
                 BecomeClientOf(host);
                 Push(EventJoinedHost);
             }
@@ -163,6 +217,7 @@ namespace Dynamite {
                 }
                 if (state & k_EChatMemberStateChangeEntered) {
                     st.partner = changed;
+                    RememberPartner(changed);
                     spdlog::info("lobby: {} joined our lobby", changed);
                     if (st.own) {
                         g_hook->cfg.Host = true;
@@ -183,6 +238,21 @@ namespace Dynamite {
                 }
             }
 
+            // GameRichPresenceJoinRequested_t { CSteamID m_steamIDFriend; char m_rgchConnect[256]; }
+            // a game invite was accepted (or "Join Game" clicked) while our game runs
+            void OnRichPresenceJoinRequested(void *param) {
+                const auto friendId = *(uint64_t *)param;
+                const char *connect = (const char *)param + 8;
+                const std::string text(connect, strnlen(connect, 256));
+                const auto id = ParseLobbyFrom(text);
+                spdlog::info("lobby: game invite accepted from {}, connect \"{}\"", friendId, text);
+                if (id == 0) {
+                    return;
+                }
+                st.pendingJoin = id;
+                st.inviter = friendId;
+            }
+
             // GameLobbyJoinRequested_t { CSteamID m_steamIDLobby; CSteamID m_steamIDFriend; }
             void OnJoinRequested(void *param) {
                 const auto id = *(uint64_t *)param;
@@ -196,6 +266,7 @@ namespace Dynamite {
             CallbackObj cbEnter{g_vtbl, 0, k_iLobbyEnter, &OnLobbyEnter, 24};
             CallbackObj cbChat{g_vtbl, 0, k_iLobbyChatUpdate, &OnLobbyChatUpdate, 32};
             CallbackObj cbJoinReq{g_vtbl, 0, k_iGameLobbyJoinRequested, &OnJoinRequested, 16};
+            CallbackObj cbRpJoin{g_vtbl, 0, k_iGameRichPresenceJoinRequested, &OnRichPresenceJoinRequested, 264};
 
             template <typename T> bool Get(HMODULE m, const char *name, T &out) {
                 out = (T)GetProcAddress(m, name);
@@ -226,9 +297,11 @@ namespace Dynamite {
                           Get(m, "SteamAPI_ISteamMatchmaking_SetLobbyData", api.setLobbyData) &&
                           Get(m, "SteamAPI_ISteamMatchmaking_GetLobbyData", api.getLobbyData) &&
                           Get(m, "SteamAPI_ISteamMatchmaking_GetLobbyOwner", api.getLobbyOwner) &&
-                          Get(m, "SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog", api.inviteDialog) &&
                           Get(m, "SteamAPI_ISteamUser_GetSteamID", api.getSteamID) &&
-                          Get(m, "SteamAPI_RegisterCallback", api.registerCallback);
+                          Get(m, "SteamAPI_RegisterCallback", api.registerCallback) &&
+                          Get(m, "SteamAPI_ISteamFriends_SetRichPresence", api.setRichPresence) &&
+                          Get(m, "SteamAPI_ISteamFriends_InviteUserToGame", api.inviteUserToGame) &&
+                          Get(m, "SteamAPI_ISteamFriends_ActivateGameOverlay", api.activateOverlay);
                 if (!ok) {
                     failed = true;
                     return false;
@@ -244,8 +317,10 @@ namespace Dynamite {
                 api.registerCallback(&cbEnter, k_iLobbyEnter);
                 api.registerCallback(&cbChat, k_iLobbyChatUpdate);
                 api.registerCallback(&cbJoinReq, k_iGameLobbyJoinRequested);
+                api.registerCallback(&cbRpJoin, k_iGameRichPresenceJoinRequested);
+                LoadPartner();
                 api.resolved = true;
-                spdlog::info("lobby: Steam API ready, my Steam ID {}", st.me);
+                spdlog::info("lobby: Steam API ready, my Steam ID {}, last partner {}", st.me, st.lastPartner);
                 return true;
             }
         } // namespace
@@ -279,8 +354,8 @@ namespace Dynamite {
             if (st.lobby == 0 && !st.creating && st.joining == 0 && st.pendingJoin == 0) {
                 st.creating = true;
                 st.creatingSince = now;
-                api.createLobby(api.matchmaking, k_ELobbyTypeFriendsOnly, 2);
-                spdlog::info("lobby: creating our friends-only lobby");
+                api.createLobby(api.matchmaking, k_ELobbyTypeInvisible, 2);
+                spdlog::info("lobby: creating our lobby");
             }
             if (st.events.empty()) {
                 return EventNone;
@@ -291,10 +366,10 @@ namespace Dynamite {
         }
 
         bool OpenInviteDialog() {
-            if (!api.resolved || st.lobby == 0) {
+            if (!api.resolved || st.lobby == 0 || !st.own) {
                 return false;
             }
-            // the key binding repeats about once a second while held: open the dialog only once per press
+            // the key binding repeats about once a second while held: act only once per press
             static auto lastOpen = std::chrono::steady_clock::time_point{};
             const auto now = std::chrono::steady_clock::now();
             if (now - lastOpen < std::chrono::seconds(3)) {
@@ -302,8 +377,18 @@ namespace Dynamite {
                 return true;
             }
             lastOpen = now;
-            api.inviteDialog(api.friends, st.lobby);
-            spdlog::info("lobby: opened the invite dialog for lobby {}", st.lobby);
+            if (st.lastPartner != 0) {
+                const auto ok = api.inviteUserToGame(api.friends, st.lastPartner, ConnectString().c_str());
+                spdlog::info("lobby: game invite to last partner {}: {}", st.lastPartner, ok);
+                Push(ok ? EventInviteSent : EventPickFriend);
+                if (ok) {
+                    return true;
+                }
+            } else {
+                Push(EventPickFriend);
+            }
+            api.activateOverlay(api.friends, "Friends");
+            spdlog::info("lobby: opened the Steam friends list for a game invite");
             return true;
         }
 
@@ -332,13 +417,9 @@ namespace Dynamite {
         uint64_t GetPartnerSteamID() { return st.partner; }
 
         void ParseCommandLine() {
-            const std::wstring cmd = GetCommandLineW();
-            const std::wstring key = L"+connect_lobby";
-            const auto pos = cmd.find(key);
-            if (pos == std::wstring::npos) {
-                return;
-            }
-            const auto id = wcstoull(cmd.c_str() + pos + key.size(), nullptr, 10);
+            const std::wstring w = GetCommandLineW();
+            const std::string cmd(w.begin(), w.end()); // the part we look for is plain ASCII
+            const auto id = ParseLobbyFrom(cmd);
             if (id != 0) {
                 st.pendingJoin = id;
                 spdlog::info("lobby: started from an invite, will join lobby {}", id);

@@ -20,12 +20,14 @@ namespace Dynamite {
             EventPartnerJoined = 3,  // someone joined our lobby: we are the host now
             EventPartnerLeft = 4,    // the other member left
             EventJoinFailed = 5,     // joining an invited lobby failed
+            EventInviteSent = 6,     // game invite sent to the last partner
+            EventPickFriend = 7,     // no remembered partner: Steam friends list opened
         };
 
         // Called every frame from Lua (also in the ACC). Resolves the Steam API on first use, creates our lobby,
         // processes invites, and returns at most one pending Event.
         int Update();
-        // opens the Steam overlay's invite dialog for our lobby
+        // invite key: sends a Steam game invite to the last partner, or opens the friends list
         bool OpenInviteDialog();
         // true when we are in someone else's lobby (client role from an invite)
         bool IsClient();

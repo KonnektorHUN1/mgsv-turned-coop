@@ -3266,8 +3266,18 @@ e.DYN_LOBBY_MESSAGES = {
 	[3] = "dynamite_lobby_partner_joined",
 	[4] = "dynamite_lobby_partner_left",
 	[5] = "dynamite_lobby_join_failed",
+	[6] = "dynamite_lobby_invite_sent",
+	[7] = "dynamite_lobby_pick_friend",
 }
 e.DYN_LOBBY_RETRY = 10 -- s between automatic connection attempts of the client
+e.DYN_LOBBY_HANDSHAKE_TIMEOUT = 40 -- s a started connection may take before the client resets it and tries again
+e.DYN_HOST_READY_DELAY = 15 -- s after the host's mission game start before clients are told to connect
+-- host, from TppMain.OnMissionGameStart: publish "ready in this mission" a little later (loading must be over)
+function e.DynamiteHostReadySoon()
+	e.dyn_hostReadyAt = Time.GetRawElapsedTimeSinceStartUp() + e.DYN_HOST_READY_DELAY
+	e.dyn_hostReadyMission = vars.missionCode
+	Dynamite.Log("lobby: host mission started, ready for clients in " .. tostring(e.DYN_HOST_READY_DELAY) .. " s")
+end
 function e.DynamiteLobbyUpdate()
 	local ok, ev = pcall(Dynamite.LobbyUpdate)
 	if not ok then
@@ -3278,18 +3288,36 @@ function e.DynamiteLobbyUpdate()
 		Dynamite.Log("lobby: event " .. tostring(ev) .. " (" .. langId .. ")")
 		TppUiCommand.AnnounceLogViewLangId(langId)
 	end
+	local now = Time.GetRawElapsedTimeSinceStartUp()
+	if e.dyn_hostReadyAt and now >= e.dyn_hostReadyAt then
+		e.dyn_hostReadyAt = nil
+		pcall(Dynamite.SetLobbyReady, e.dyn_hostReadyMission)
+	end
 	-- client from an invite: connect by itself once the host is in its mission (replaces V + Up)
 	if not Dynamite.IsLobbyClient() then
 		return
 	end
 	local hostMission = Dynamite.GetHostReadyMission()
-	if hostMission == 0 or Dynamite.GetMemberCount() >= 2 then
+	if hostMission == 0 then
+		return
+	end
+	local created, connected = Dynamite.GetSessionState()
+	if connected then
+		e.dyn_lobbyConnectStart = nil
+		return
+	end
+	if created then
+		-- handshake running; if it never finishes, start over (a dropped attempt would block all retries)
+		if e.dyn_lobbyConnectStart and now - e.dyn_lobbyConnectStart > e.DYN_LOBBY_HANDSHAKE_TIMEOUT then
+			Dynamite.Log("lobby: no connection after " .. tostring(e.DYN_LOBBY_HANDSHAKE_TIMEOUT) .. " s, resetting and retrying")
+			e.dyn_lobbyConnectStart = nil
+			Dynamite.ResetClientSessionState()
+		end
 		return
 	end
 	if not (e.IsHelicopterSpace(vars.missionCode) or vars.missionCode == hostMission) then
 		return
 	end
-	local now = Time.GetRawElapsedTimeSinceStartUp()
 	if now - (e.dyn_lobbyLastTry or -1000) < e.DYN_LOBBY_RETRY then
 		return
 	end
@@ -3299,6 +3327,7 @@ function e.DynamiteLobbyUpdate()
 		TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_connecting")
 	end
 	Dynamite.Log("lobby: host ready in mission " .. tostring(hostMission) .. ", connecting (we are in " .. tostring(vars.missionCode) .. ")")
+	e.dyn_lobbyConnectStart = now
 	Dynamite.CreateClientSession()
 end
 -- called every frame from e.Update()

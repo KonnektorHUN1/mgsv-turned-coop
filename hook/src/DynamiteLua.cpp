@@ -381,6 +381,13 @@ namespace Dynamite {
         return 1;
     }
 
+    // client: returns sessionCreated, sessionConnected (connected = "Co-op connection established")
+    int l_GetSessionState(lua_State *L) {
+        lua_pushboolean(L, g_hook->dynamiteCore.GetSessionCreated());
+        lua_pushboolean(L, g_hook->dynamiteCore.GetSessionConnected());
+        return 2;
+    }
+
     // key binding: open the Steam overlay's invite dialog for our lobby
     int l_OpenInviteDialog(lua_State *L) {
         if (!SteamLobby::OpenInviteDialog()) {
@@ -542,6 +549,7 @@ namespace Dynamite {
             {"GetPartnerHeliCall", l_GetPartnerHeliCall},
             {"GetPartnerBoarded", l_GetPartnerBoarded},
             {"LobbyUpdate", l_LobbyUpdate},
+            {"GetSessionState", l_GetSessionState},
             {"OpenInviteDialog", l_OpenInviteDialog},
             {"IsLobbyClient", l_IsLobbyClient},
             {"SetLobbyReady", l_SetLobbyReady},

@@ -66,7 +66,7 @@
     {
       "lang_id": "dynamite_lobby_ready",
       "color": 5,
-      "value": "Co-op lobby open: invite your partner (Steam overlay or V + Right)"
+      "value": "Co-op lobby open: invite your partner with V + Right (or Steam: Invite to Game)"
     },
     {
       "lang_id": "dynamite_lobby_joined",
@@ -92,6 +92,16 @@
       "lang_id": "dynamite_lobby_join_failed",
       "color": 5,
       "value": "Could not join the co-op lobby"
+    },
+    {
+      "lang_id": "dynamite_lobby_invite_sent",
+      "color": 5,
+      "value": "Steam game invite sent to your last co-op partner"
+    },
+    {
+      "lang_id": "dynamite_lobby_pick_friend",
+      "color": 5,
+      "value": "Steam friends list: right-click your partner, Invite to Game"
     }
   ]
 }
