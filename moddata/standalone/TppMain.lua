@@ -181,6 +181,8 @@ function e.OnAllocate(n)
 		TppNetworkUtil.SetTimeOut(10);
 		if Dynamite.IsHost() then
 			Dynamite.CreateHostSession()
+			-- experiment: accept the partner right away instead of only once we have landed
+			TppMission.DynamiteEarlyAccept()
 		else
 			--do nothing, client connects manually after host has finished loading the mission and called TppNetworkUtil.SessionEnableAccept(true)
 		end

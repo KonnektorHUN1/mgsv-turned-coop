@@ -106,7 +106,17 @@
     {
       "lang_id": "dynamite_lobby_follow_host",
       "color": 5,
-      "value": "Connected: following the host into the mission, choose your loadout"
+      "value": "Host picked the mission: choose your loadout, but WAIT to confirm until \"Co-op connection established\""
+    },
+    {
+      "lang_id": "dynamite_lobby_confirm_now",
+      "color": 5,
+      "value": "Connected to the host: confirm your loadout now"
+    },
+    {
+      "lang_id": "dynamite_lobby_late_join",
+      "color": 5,
+      "value": "Connected after your mission had loaded: you may not see each other. Abort to the ACC and follow the host again"
     }
   ]
 }

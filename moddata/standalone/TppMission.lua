@@ -3274,8 +3274,26 @@ e.DYN_LOBBY_RETRY = 10 -- s between automatic connection attempts of the client
 e.DYN_LOBBY_HANDSHAKE_TIMEOUT = 40 -- s a started connection may take before the client resets it and tries again
 e.DYN_HOST_READY_DELAY = 15 -- s after the host's mission game start before clients are told to connect (on foot)
 e.DYN_HOST_READY_FALLBACK = 120 -- s, helicopter insertion: if LandingFromHeli never comes
+-- Early accept (experiment): right after creating the co-op session the host tells the game to accept members
+-- (the FOB scripts do the same explicitly) and announces "ready" at once, so a partner still in the loadout screen
+-- can connect while the host is loading or flying in, and then load the mission connected. If the game still
+-- refuses until the host has landed, the client just keeps retrying and connects then.
+e.DYN_EARLY_ACCEPT = true
+function e.DynamiteEarlyAccept()
+	if not e.DYN_EARLY_ACCEPT then
+		return
+	end
+	local ok, err = pcall(TppNetworkUtil.SessionEnableAccept, true)
+	Dynamite.Log("lobby: early accept, SessionEnableAccept(true): " .. tostring(ok) .. " " .. tostring(err or ""))
+	e.dyn_hostReadyAt = nil
+	e.dyn_hostWaitLanding = false
+	pcall(Dynamite.SetLobbyReady, vars.missionCode)
+end
 -- host, from TppMain.OnMissionGameStart: publish "ready in this mission" a little later (loading must be over)
 function e.DynamiteHostReadySoon()
+	if e.DYN_EARLY_ACCEPT then
+		return -- already announced right after the session was created
+	end
 	local now = Time.GetRawElapsedTimeSinceStartUp()
 	e.dyn_hostReadyMission = vars.missionCode
 	if (gvars.heli_missionStartRoute or 0) ~= 0 then
@@ -3328,9 +3346,23 @@ function e.DynamiteLobbyUpdate()
 	local created, connected = Dynamite.GetSessionState()
 	if connected then
 		e.dyn_lobbyConnectStart = nil
+		if not e.dyn_connectAnnounced then
+			e.dyn_connectAnnounced = true
+			if e.IsHelicopterSpace(vars.missionCode) then
+				if e.DYN_FOLLOW_BEFORE_CONNECT and e.dyn_selectApplied then
+					Dynamite.Log("lobby: connected in the ACC, partner can confirm the loadout now")
+					TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_confirm_now")
+				end
+			else
+				-- joined after our own mission had loaded: the game does not add us to the host's mission then
+				Dynamite.Log("lobby: connected inside the mission (late join), players may not see each other")
+				TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_late_join")
+			end
+		end
 		e.DynamiteFollowHost(hostMission, now)
 		return
 	end
+	e.dyn_connectAnnounced = false
 	e.dyn_connectedAt = nil
 	if created then
 		-- handshake running; if it never finishes, start over (a dropped attempt would block all retries)
