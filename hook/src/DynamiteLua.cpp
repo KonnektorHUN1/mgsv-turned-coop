@@ -7,6 +7,8 @@
 #include "spdlog/spdlog.h"
 #include "SteamLobby.h"
 
+#include <cstring>
+
 namespace Dynamite {
     // TppMain.lua, called automatically on mission start
     int l_CreateHostSession(lua_State *L) {
@@ -104,10 +106,22 @@ namespace Dynamite {
 
         const auto ff = (FobTarget *)BlockHeapAlloc(sizeof(FobTarget), 8, MEMTAG_NULL);
         const auto connectInfo = (SessionConnectInfo *)BlockHeapAlloc(sizeof(SessionConnectInfo), 8, MEMTAG_NULL);
+        // CreateClientSession refuses at once unless the first dword of the connect info is 0; the heap memory is
+        // not cleared, so leftovers could make attempts fail at random. Clear both before filling them in.
+        const uint32_t leftover = *(uint32_t *)connectInfo;
+        std::memset(ff, 0, sizeof(FobTarget));
+        std::memset(connectInfo, 0, sizeof(SessionConnectInfo));
         char test = 3;
         ff->sessionConnectInfo = connectInfo;
         ff->sessionConnectInfo->targetIPCString = &test;
+        // research: the first check CreateClientSession makes; log what it says for this attempt
+        int precheck = -1;
+        if (const auto it = addressSet.find("CreateClientSessionCheck"); it != addressSet.end() && it->second != 0) {
+            precheck = ((bool (*)(FobTarget *))it->second)(ff) ? 1 : 0;
+        }
+        spdlog::info("client session attempt: precheck {}, connect info first dword was {:#x} (now cleared)", precheck, leftover);
         const auto res = CreateClientSession(ff, connectInfo);
+        spdlog::info("client session attempt: CreateClientSession returned {}", (int)res);
         BlockHeapFree(ff);
         BlockHeapFree(connectInfo);
 

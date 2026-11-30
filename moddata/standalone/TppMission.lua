@@ -3270,7 +3270,7 @@ e.DYN_LOBBY_MESSAGES = {
 	[6] = "dynamite_lobby_invite_sent",
 	[7] = "dynamite_lobby_pick_friend",
 }
-e.DYN_LOBBY_RETRY = 10 -- s between automatic connection attempts of the client
+e.DYN_LOBBY_RETRY = 3 -- s between automatic connection attempts of the client (research build: 3, else 10)
 e.DYN_LOBBY_HANDSHAKE_TIMEOUT = 40 -- s a started connection may take before the client resets it and tries again
 e.DYN_HOST_READY_DELAY = 15 -- s after the host's mission game start before clients are told to connect (on foot)
 e.DYN_HOST_READY_FALLBACK = 120 -- s, helicopter insertion: if LandingFromHeli never comes
@@ -3278,7 +3278,9 @@ e.DYN_HOST_READY_FALLBACK = 120 -- s, helicopter insertion: if LandingFromHeli n
 -- (the FOB scripts do the same explicitly) and announces "ready" at once, so a partner still in the loadout screen
 -- can connect while the host is loading or flying in, and then load the mission connected. If the game still
 -- refuses until the host has landed, the client just keeps retrying and connects then.
-e.DYN_EARLY_ACCEPT = true
+-- Off since the 2026-11-30 test: SessionEnableAccept(true) right after creating the session did not let the
+-- client connect any earlier (it still only works once the host has landed).
+e.DYN_EARLY_ACCEPT = true -- research build: "ready" as soon as the host's session exists
 function e.DynamiteEarlyAccept()
 	if not e.DYN_EARLY_ACCEPT then
 		return
@@ -3397,7 +3399,9 @@ e.DYN_FOLLOW_DELAY = 3 -- s after the connection is established before the clien
 -- Fly in together (experiment): the client follows the host's pick as soon as it is published, so both load the
 -- mission at the same time; the client then connects inside the mission once the host has landed. false = the
 -- tested order: connect in the ACC first, then follow.
-e.DYN_FOLLOW_BEFORE_CONNECT = true
+-- Off since the 2026-11-30 tests: a client in the loadout screen cannot connect (every attempt fails at once),
+-- and connecting after its mission has loaded does not add it to the host's mission (players invisible).
+e.DYN_FOLLOW_BEFORE_CONNECT = false
 function e.DynamiteIsSelectLandPoint(category, msg)
 	if not e.dyn_scTerminal then
 		e.dyn_scTerminal = Fox.StrCode32("Terminal")

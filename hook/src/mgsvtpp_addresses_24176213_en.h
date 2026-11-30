@@ -15,6 +15,8 @@ namespace Dynamite {
         {"IsDefenseTeamByOnlineFobLocal", 0x141e03080}, // runtime
         {"IsOffenseTeamByOnlineFobLocal", 0x141e030b0}, // exact
         {"CreateHostSession", 0x1407ee590}, // manual
+        // first call inside CreateClientSession (a protected stub); if it returns false the session is refused
+        {"CreateClientSessionCheck", 0x1407e4190}, // manual, research
         {"NetworkSystemCreateHostSession", 0x141e0afb0}, // manual
         {"CreateClientSession", 0x1407ee380}, // manual
         {"SetSteamId", 0x141a5fbe0}, // manual

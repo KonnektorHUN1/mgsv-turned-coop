@@ -106,7 +106,7 @@
     {
       "lang_id": "dynamite_lobby_follow_host",
       "color": 5,
-      "value": "Host picked the mission: choose your loadout, but WAIT to confirm until \"Co-op connection established\""
+      "value": "Connected: following the host into the mission, choose your loadout"
     },
     {
       "lang_id": "dynamite_lobby_confirm_now",
