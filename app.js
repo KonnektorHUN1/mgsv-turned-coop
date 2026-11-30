@@ -1,4 +1,4 @@
-/* Dynamite Modernized — site script */
+/* MGSV Turned Co-op — site script */
 (() => {
   "use strict";
 
@@ -64,7 +64,7 @@
   /* ---------------- boot sequence ---------------- */
   const LINES = [
     { t: "CO-OP LINK // FIELD TERMINAL  v0.17", cls: "big" },
-    { t: "DYNAMITE MODERNIZED  ·  UNOFFICIAL FAN BUILD", cls: "dim" },
+    { t: "MGSV TURNED CO-OP  ·  UNOFFICIAL FAN BUILD", cls: "dim" },
     { t: "" },
     { t: "POWER CELL", v: "98%" },
     { t: "HOLO PROJECTOR", v: "OK" },
@@ -117,7 +117,7 @@
     svgIcon("<rect width='32' height='32' fill='#ff1414'/><path d='M7 6l9 21 9-21' fill='none' stroke='#000' stroke-width='4'/>"),
     svgIcon("<rect width='32' height='32' fill='#000'/><rect y='9' width='32' height='4' fill='#ff1414'/><rect y='20' width='20' height='2' fill='#800'/>"),
   ];
-  const TITLE_WORDS = ["WELCOME BACK", "OPERATOR", "SIGNAL LOST", "D Y N A M I T E", "V", "NO SIGNAL", "WELCOME BACK, OPERATOR"];
+  const TITLE_WORDS = ["WELCOME BACK", "OPERATOR", "SIGNAL LOST", "C O - O P", "V", "NO SIGNAL", "WELCOME BACK, OPERATOR"];
   const NOISE = "▓▒░█#%&@V";
   const corrupt = (s, p) => [...s].map((c) => (Math.random() < p ? NOISE[(Math.random() * NOISE.length) | 0] : c)).join("");
 

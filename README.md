@@ -1,4 +1,4 @@
-# Dynamite Modernized: website
+# MGSV Turned Co-op: website
 
 A static site (plain HTML, CSS and JavaScript, no build step) with a holographic field-terminal theme and a start-up intro.
 
