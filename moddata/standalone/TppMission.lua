@@ -2031,7 +2031,7 @@ function e.Messages()
 				sender = "SupportHeli",
 				func = function()
 					e.DynamiteHeliLog("CalledFromStandby")
-					local mirrored = e.DynamiteOnHeliCalled()
+					local mirrored = e.DynamiteHeliReportCall("CalledFromStandby")
 					if e.GetMissionName() ~= "s10020" then
 						TppUI.ShowAnnounceLog("callHeliRecieved")
 						-- a call mirrored from the partner is paid by the partner only
@@ -2064,7 +2064,14 @@ function e.Messages()
 					t("Timer_RemoveUserMarker", 1)
 				end,
 			},
-			{ msg = "StartedMoveToLandingZone", func = function() e.DynamiteHeliLog("StartedMoveToLandingZone") end },
+			{
+				msg = "StartedMoveToLandingZone",
+				func = function()
+					e.DynamiteHeliLog("StartedMoveToLandingZone")
+					-- a call while the heli is still flying (not in standby) only sends this message
+					e.DynamiteHeliReportCall("StartedMoveToLandingZone")
+				end,
+			},
 			{ msg = "LandedAtLandingZone", func = function() e.DynamiteHeliLog("LandedAtLandingZone") end },
 			{ msg = "ArrivedAtLandingZoneWaitPoint", func = function() e.DynamiteHeliLog("ArrivedAtLandingZoneWaitPoint") end },
 			{
@@ -2125,6 +2132,10 @@ function e.Messages()
 			{
 				msg = "MbDvcActCallRescueHeli",
 				func = function(n, e)
+					-- co-op: one handler per message name in this table, so the call is noted from the game's entry
+					if TppMission and TppMission.DynamiteOnHeliCallRequested then
+						TppMission.DynamiteOnHeliCallRequested()
+					end
 					do
 						if e == 2 then
 							TppRadio.PlayCommonRadio(TppDefine.COMMON_RADIO.CALL_HELI_FIRST_TIME_HOT_ZONE)
@@ -3120,25 +3131,41 @@ end
 -- a heli with a player aboard waits on the ground until the partner has boarded (or is out / gone).
 e.DYN_HELI = { type = "TppHeli2", index = 0 }
 e.DYN_EMPTY_LZ = 3205930904 -- GetCurrentLandingZoneName when there is none (hash of "")
+e.DYN_HELI_RELEASE_DELAY = 3.5 -- s from boarding to lift-off, measured in the 2026-11-30 test (about 4 s)
 function e.DynamiteHeliCoopActive()
 	return TppMain.IsCoop(vars.missionCode) and Dynamite.GetMemberCount() >= 2
 end
--- from the CalledFromStandby handler. Returns true when this call was mirrored from the partner.
-function e.DynamiteOnHeliCalled()
+-- from the Terminal MbDvcActCallRescueHeli message: the local player asked for the heli. The landing zone is
+-- known a moment later (CalledFromStandby when the heli was waiting, StartedMoveToLandingZone when it was still
+-- flying), so the call is reported from there, or by DynamiteHeliUpdate polling for a few seconds.
+function e.DynamiteOnHeliCallRequested()
+	if not e.DynamiteHeliCoopActive() then
+		return
+	end
+	mvars.dyn_heliCallPending = Time.GetRawElapsedTimeSinceStartUp()
+	Dynamite.Log("heli coop: local heli call requested")
+end
+-- Reports a local heli call to the partner once its landing zone is known. Returns true when the current call
+-- was mirrored from the partner (then nothing is sent back). Calls the game makes by itself are not reported.
+function e.DynamiteHeliReportCall(source)
 	if not e.DynamiteHeliCoopActive() then
 		return false
 	end
 	local ok, lz = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "GetCurrentLandingZoneName" })
 	if not ok or type(lz) ~= "number" or lz == 0 or lz == e.DYN_EMPTY_LZ then
-		Dynamite.Log("heli coop: called, but no landing zone known (" .. tostring(lz) .. "), not mirroring")
 		return false
 	end
 	if mvars.dyn_heliMirrorLz == lz then
 		mvars.dyn_heliMirrorLz = nil
-		Dynamite.Log("heli coop: mirrored call to lz " .. tostring(lz) .. " started, not sending back")
+		mvars.dyn_heliCallPending = nil
+		Dynamite.Log("heli coop: mirrored call to lz " .. tostring(lz) .. " started (" .. source .. "), not sending back")
 		return true
 	end
-	Dynamite.Log("heli coop: called to lz " .. tostring(lz) .. ", telling partner")
+	if not mvars.dyn_heliCallPending then
+		return false
+	end
+	mvars.dyn_heliCallPending = nil
+	Dynamite.Log("heli coop: called to lz " .. tostring(lz) .. " (" .. source .. "), telling partner")
 	Dynamite.SendHeliEvent(1, lz)
 	return false
 end
@@ -3159,6 +3186,16 @@ function e.DynamiteOnRideHeli()
 end
 -- every frame (co-op missions), from DynamiteExfilUpdate
 function e.DynamiteHeliUpdate(resendDue)
+	local now = Time.GetRawElapsedTimeSinceStartUp()
+	if mvars.dyn_heliCallPending then
+		if now - mvars.dyn_heliCallPending > 10 then
+			mvars.dyn_heliCallPending = nil
+			Dynamite.Log("heli coop: heli call requested, but no landing zone within 10 s, not mirroring")
+		elseif now - (mvars.dyn_heliCallPoll or 0) > 0.25 then
+			mvars.dyn_heliCallPoll = now
+			e.DynamiteHeliReportCall("poll")
+		end
+	end
 	local seq, lz = Dynamite.GetPartnerHeliCall()
 	if seq > 0 and seq ~= (mvars.dyn_heliCallSeq or 0) then
 		mvars.dyn_heliCallSeq = seq
@@ -3175,10 +3212,22 @@ function e.DynamiteHeliUpdate(resendDue)
 		if resendDue then
 			Dynamite.SendHeliEvent(2, 0)
 		end
-		if Dynamite.GetPartnerBoarded() or Dynamite.GetPartnerExfilKind() > 0 or Dynamite.GetMemberCount() < 2 then
+		if Dynamite.GetPartnerExfilKind() > 0 or Dynamite.GetMemberCount() < 2 then
 			pcall(GameObject.SendCommand, e.DYN_HELI, { id = "EnablePullOut" })
 			mvars.dyn_heliHeld = false
-			Dynamite.Log("heli coop: partner aboard / out / gone, releasing heli")
+			mvars.dyn_heliReleaseAt = nil
+			Dynamite.Log("heli coop: partner out / gone, releasing heli")
+		elseif Dynamite.GetPartnerBoarded() then
+			-- the partner just boarded: their heli takes a few seconds to lift off, so wait as long before ours goes
+			if not mvars.dyn_heliReleaseAt then
+				mvars.dyn_heliReleaseAt = now + e.DYN_HELI_RELEASE_DELAY
+				Dynamite.Log("heli coop: partner aboard, releasing heli in " .. tostring(e.DYN_HELI_RELEASE_DELAY) .. " s")
+			elseif now >= mvars.dyn_heliReleaseAt then
+				pcall(GameObject.SendCommand, e.DYN_HELI, { id = "EnablePullOut" })
+				mvars.dyn_heliHeld = false
+				mvars.dyn_heliReleaseAt = nil
+				Dynamite.Log("heli coop: partner aboard, releasing heli")
+			end
 		end
 	end
 end
