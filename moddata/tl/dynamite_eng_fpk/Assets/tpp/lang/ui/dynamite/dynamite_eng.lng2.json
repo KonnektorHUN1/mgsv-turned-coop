@@ -102,6 +102,11 @@
       "lang_id": "dynamite_lobby_pick_friend",
       "color": 5,
       "value": "Steam friends list: right-click your partner, Invite to Game"
+    },
+    {
+      "lang_id": "dynamite_lobby_follow_host",
+      "color": 5,
+      "value": "Connected: following the host into the mission, choose your loadout"
     }
   ]
 }

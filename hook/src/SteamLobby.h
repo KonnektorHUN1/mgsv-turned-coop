@@ -34,6 +34,9 @@ namespace Dynamite {
         // host: publish the mission code we are ready in (0 = not ready). Client: read it.
         void SetHostReadyMission(int missionCode);
         int GetHostReadyMission();
+        // free-form lobby data: the host writes (own lobby only), the client reads (the host's lobby)
+        bool SetData(const std::string &key, const std::string &value);
+        std::string GetData(const std::string &key);
         // Steam ID of the other lobby member (0 if none)
         uint64_t GetPartnerSteamID();
         // remembers a "+connect_lobby <id>" from the command line (Steam starts the game that way when an

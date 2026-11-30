@@ -408,6 +408,21 @@ namespace Dynamite {
         return 0;
     }
 
+    // host: Dynamite.SetLobbyData(key, value), own lobby only
+    int l_SetLobbyData(lua_State *L) {
+        const char *key = luaL_checkstring(L, 1);
+        const char *value = luaL_checkstring(L, 2);
+        lua_pushboolean(L, SteamLobby::SetData(key, value));
+        return 1;
+    }
+
+    // client: Dynamite.GetLobbyData(key) from the host's lobby ("" if not set)
+    int l_GetLobbyData(lua_State *L) {
+        const auto v = SteamLobby::GetData(luaL_checkstring(L, 1));
+        lua_pushstring(L, v.c_str());
+        return 1;
+    }
+
     // client: the mission the host is ready in (0 = none)
     int l_GetHostReadyMission(lua_State *L) {
         lua_pushinteger(L, SteamLobby::GetHostReadyMission());
@@ -550,6 +565,8 @@ namespace Dynamite {
             {"GetPartnerBoarded", l_GetPartnerBoarded},
             {"LobbyUpdate", l_LobbyUpdate},
             {"GetSessionState", l_GetSessionState},
+            {"SetLobbyData", l_SetLobbyData},
+            {"GetLobbyData", l_GetLobbyData},
             {"OpenInviteDialog", l_OpenInviteDialog},
             {"IsLobbyClient", l_IsLobbyClient},
             {"SetLobbyReady", l_SetLobbyReady},

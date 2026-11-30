@@ -414,6 +414,23 @@ namespace Dynamite {
             return std::atoi(v);
         }
 
+        bool SetData(const std::string &key, const std::string &value) {
+            if (!api.resolved || st.lobby == 0 || !st.own) {
+                return false;
+            }
+            const auto ok = api.setLobbyData(api.matchmaking, st.lobby, key.c_str(), value.c_str());
+            spdlog::info("lobby: data {} = \"{}\" ({})", key, value, ok);
+            return ok;
+        }
+
+        std::string GetData(const std::string &key) {
+            if (!IsClient()) {
+                return "";
+            }
+            const char *v = api.getLobbyData(api.matchmaking, st.lobby, key.c_str());
+            return v == nullptr ? "" : v;
+        }
+
         uint64_t GetPartnerSteamID() { return st.partner; }
 
         void ParseCommandLine() {

@@ -902,6 +902,10 @@ function e.SetMessageFunction(e)
 	end
 end
 function e.OnMessage(n, e, i, a, p, t, o)
+	-- co-op: share the host's landing point pick in the ACC (category, message, args)
+	if TppMission.DynamiteIsSelectLandPoint and TppMission.DynamiteIsSelectLandPoint(e, i) then
+		pcall(TppMission.DynamiteOnSelectLandPoint, a, p, t, o)
+	end
 	local n = mvars
 	local s = ""
 	local T

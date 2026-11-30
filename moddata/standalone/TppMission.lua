@@ -3304,8 +3304,10 @@ function e.DynamiteLobbyUpdate()
 	local created, connected = Dynamite.GetSessionState()
 	if connected then
 		e.dyn_lobbyConnectStart = nil
+		e.DynamiteFollowHost(hostMission, now)
 		return
 	end
+	e.dyn_connectedAt = nil
 	if created then
 		-- handshake running; if it never finishes, start over (a dropped attempt would block all retries)
 		if e.dyn_lobbyConnectStart and now - e.dyn_lobbyConnectStart > e.DYN_LOBBY_HANDSHAKE_TIMEOUT then
@@ -3329,6 +3331,69 @@ function e.DynamiteLobbyUpdate()
 	Dynamite.Log("lobby: host ready in mission " .. tostring(hostMission) .. ", connecting (we are in " .. tostring(vars.missionCode) .. ")")
 	e.dyn_lobbyConnectStart = now
 	Dynamite.CreateClientSession()
+end
+-- dynamite synced mission start: in the ACC the host picks a landing point on the iDroid map (Terminal message
+-- MbDvcActSelectLandPoint: missionCode, heliRoute, layoutCode, clusterCategory), which sets the next mission and
+-- its helicopter route and opens the mission preparation (loadout) screen. The host publishes that pick in the
+-- lobby; once the client is connected in the ACC, the same message is replayed in the client's game, so it gets
+-- the same mission and landing zone and its own loadout screen.
+e.DYN_FOLLOW_DELAY = 3 -- s after the connection is established before the client follows the host
+function e.DynamiteIsSelectLandPoint(category, msg)
+	if not e.dyn_scTerminal then
+		e.dyn_scTerminal = Fox.StrCode32("Terminal")
+		e.dyn_scSelectLandPoint = Fox.StrCode32("MbDvcActSelectLandPoint")
+	end
+	return category == e.dyn_scTerminal and msg == e.dyn_scSelectLandPoint
+end
+-- host, from TppMain.OnMessage
+function e.DynamiteOnSelectLandPoint(missionCode, heliRoute, layoutCode, clusterCategory)
+	if e.dyn_replayingSelect or not Dynamite.IsHost() then
+		return
+	end
+	if not e.IsHelicopterSpace(vars.missionCode) or not TppMain.IsCoop(missionCode) then
+		return
+	end
+	e.dyn_selectSeq = (e.dyn_selectSeq or 0) + 1
+	local v = table.concat({ tostring(e.dyn_selectSeq), tostring(missionCode), tostring(heliRoute), tostring(layoutCode), tostring(clusterCategory) }, ",")
+	Dynamite.SetLobbyData("dyn_select", v)
+	Dynamite.Log("lobby: host picked landing point " .. v)
+end
+function e.DynamiteParseSelect(v)
+	local f = {}
+	for part in string.gmatch(v, "([^,]+)") do
+		f[#f + 1] = part
+	end
+	if #f < 5 then
+		return nil
+	end
+	return tonumber(f[2]), tonumber(f[3]), tonumber(f[4]), tonumber(f[5])
+end
+-- client, from DynamiteLobbyUpdate once connected: follow the host's pick in the ACC
+function e.DynamiteFollowHost(hostMission, now)
+	if not e.IsHelicopterSpace(vars.missionCode) then
+		return
+	end
+	e.dyn_connectedAt = e.dyn_connectedAt or now
+	if now - e.dyn_connectedAt < e.DYN_FOLLOW_DELAY then
+		return
+	end
+	local v = Dynamite.GetLobbyData("dyn_select")
+	if v == "" or v == e.dyn_selectApplied then
+		return
+	end
+	local missionCode, heliRoute, layoutCode, clusterCategory = e.DynamiteParseSelect(v)
+	if missionCode ~= hostMission then
+		return
+	end
+	e.dyn_selectApplied = v
+	Dynamite.Log("lobby: following the host into mission " .. tostring(missionCode) .. " (" .. v .. ")")
+	TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_follow_host")
+	e.dyn_replayingSelect = true
+	local ok, err = pcall(TppMain.OnMessage, nil, e.dyn_scTerminal or Fox.StrCode32("Terminal"), e.dyn_scSelectLandPoint or Fox.StrCode32("MbDvcActSelectLandPoint"), missionCode, heliRoute, layoutCode, clusterCategory)
+	e.dyn_replayingSelect = false
+	if not ok then
+		Dynamite.Log("lobby: following the host failed: " .. tostring(err))
+	end
 end
 -- called every frame from e.Update()
 function e.DynamiteExfilUpdate()
