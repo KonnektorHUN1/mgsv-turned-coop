@@ -168,6 +168,10 @@ function e.OnAllocate(n)
 	-- Steam invite: not ready in any mission while loading (set again after OnMissionGameStart)
 	if Dynamite.IsHost() then
 		pcall(Dynamite.SetLobbyReady, 0)
+		-- back in the ACC: an old landing point pick must not send a client anywhere
+		if TppMission.IsHelicopterSpace(vars.missionCode) then
+			pcall(Dynamite.SetLobbyData, "dyn_select", "")
+		end
 	end
 	TppMission.dyn_hostReadyAt = nil
 	if TppMission.IsFOBMission(vars.missionCode) then

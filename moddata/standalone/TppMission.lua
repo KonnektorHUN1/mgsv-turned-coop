@@ -3317,6 +3317,10 @@ function e.DynamiteLobbyUpdate()
 	if not Dynamite.IsLobbyClient() then
 		return
 	end
+	if e.DYN_FOLLOW_BEFORE_CONNECT then
+		-- fly in together: follow the host's pick right away, connect later inside the mission
+		e.DynamiteFollowHost(0, now)
+	end
 	local hostMission = Dynamite.GetHostReadyMission()
 	if hostMission == 0 then
 		return
@@ -3358,6 +3362,10 @@ end
 -- lobby; once the client is connected in the ACC, the same message is replayed in the client's game, so it gets
 -- the same mission and landing zone and its own loadout screen.
 e.DYN_FOLLOW_DELAY = 3 -- s after the connection is established before the client follows the host
+-- Fly in together (experiment): the client follows the host's pick as soon as it is published, so both load the
+-- mission at the same time; the client then connects inside the mission once the host has landed. false = the
+-- tested order: connect in the ACC first, then follow.
+e.DYN_FOLLOW_BEFORE_CONNECT = true
 function e.DynamiteIsSelectLandPoint(category, msg)
 	if not e.dyn_scTerminal then
 		e.dyn_scTerminal = Fox.StrCode32("Terminal")
@@ -3400,16 +3408,21 @@ function e.DynamiteFollowHost(hostMission, now)
 	if not e.IsHelicopterSpace(vars.missionCode) then
 		return
 	end
-	e.dyn_connectedAt = e.dyn_connectedAt or now
-	if now - e.dyn_connectedAt < e.DYN_FOLLOW_DELAY then
-		return
+	if not e.DYN_FOLLOW_BEFORE_CONNECT then
+		e.dyn_connectedAt = e.dyn_connectedAt or now
+		if now - e.dyn_connectedAt < e.DYN_FOLLOW_DELAY then
+			return
+		end
 	end
 	local v = Dynamite.GetLobbyData("dyn_select")
 	if v == "" or v == e.dyn_selectApplied then
 		return
 	end
 	local missionCode, heliRoute, layoutCode, clusterCategory = e.DynamiteParseSelect(v)
-	if missionCode ~= hostMission then
+	if missionCode == nil or not TppMain.IsCoop(missionCode) then
+		return
+	end
+	if not e.DYN_FOLLOW_BEFORE_CONNECT and missionCode ~= hostMission then
 		return
 	end
 	e.dyn_selectApplied = v
