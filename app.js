@@ -1,0 +1,463 @@
+/* Dynamite Modernized — site script */
+(() => {
+  "use strict";
+
+  // When the mod is released, put the download link here and the button becomes live.
+  const RELEASE_URL = "";
+
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const body = document.body;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------------- sound (tiny synth blips, no files) ---------------- */
+  let actx = null;
+  let muted = localStorage.getItem("dm-muted") === "1";
+  const muteBtn = $("#mute");
+  const syncMute = () => {
+    muteBtn.textContent = muted ? "SND OFF" : "SND ON";
+    muteBtn.setAttribute("aria-pressed", String(muted));
+  };
+  syncMute();
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    localStorage.setItem("dm-muted", muted ? "1" : "0");
+    syncMute();
+    blip(1200, 0.04);
+  });
+  function initAudio() {
+    if (actx) return;
+    try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { actx = null; }
+  }
+  function blip(freq = 900, dur = 0.05, type = "square", vol = 0.025, slideTo = 0) {
+    if (muted || !actx) return;
+    const t = actx.currentTime;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  /* ---------------- sound effects (mp3) ---------------- */
+  const SFX = {
+    select: "assets/idroid_select.mp3", // switching tabs
+  };
+  const sfxCache = {};
+  for (const [name, src] of Object.entries(SFX)) {
+    const a = new Audio(src);
+    a.preload = "auto";
+    sfxCache[name] = a;
+  }
+  function playSfx(name, volume = 0.85) {
+    if (muted || !sfxCache[name]) return;
+    const a = sfxCache[name].cloneNode(); // a fresh copy so quick repeats can overlap
+    a.volume = volume;
+    a.play().catch(() => {});
+  }
+
+  /* ---------------- boot sequence ---------------- */
+  const LINES = [
+    { t: "CO-OP LINK // FIELD TERMINAL  v0.17", cls: "big" },
+    { t: "DYNAMITE MODERNIZED  ·  UNOFFICIAL FAN BUILD", cls: "dim" },
+    { t: "" },
+    { t: "POWER CELL", v: "98%" },
+    { t: "HOLO PROJECTOR", v: "OK" },
+    { t: "CALIBRATING EMITTER", v: "OK" },
+    { t: "LOADING TERRAIN DATA", v: "OK" },
+    { t: "GAME BUILD", v: "LATEST" },
+    { t: "SYNC CHANNEL", v: "OPEN" },
+    { t: "SEARCHING FOR PARTNER", v: "1 SIGNAL", amb: true },
+    { t: "HANDSHAKE", v: "OK" },
+    { t: "" },
+    { t: "LINK ESTABLISHED. WELCOME BACK, OPERATOR.", cls: "amb", horror: true },
+  ];
+  const DOTS = 38;
+  let skipping = false;
+  let finished = false;
+  let started = false;
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, skipping ? 0 : ms));
+
+  async function typeInto(el, text, speed) {
+    for (const ch of text) {
+      if (skipping) { el.textContent += text.slice(el.textContent.length); return; }
+      el.textContent += ch;
+      if (ch !== " " && Math.random() < 0.35) blip(2400 + Math.random() * 800, 0.012, "square", 0.008);
+      await wait(speed);
+    }
+  }
+
+  /* ---------------- horror sequence (plays with the intro audio) ---------------- */
+  // Seconds into intro.mp3 when the red static starts (0 = as soon as the audio starts).
+  const HORROR_START = 0;
+  const INTRO_AUDIO = "assets/intro.mp3";
+  // Scripted moments, in seconds into intro.mp3. When the audio ends, the device turns back on.
+  const CUE_SHUTOFF = 9;   // device shuts off (black screen)
+  const CUE_VTEXT = 10;    // huge red "V HAS COME TO" appears
+  const CUE_SHUTOFF2 = 12; // the text shuts off (black again)
+  const FALLBACK_LENGTH = 14; // used only if the audio can't play
+
+  let introAudio = null;
+  let stopHorror = null;
+
+  const favicon = $("#favicon");
+  const baseTitle = document.title;
+  const baseIcon = favicon.href;
+  const svgIcon = (inner) => "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>${inner}</svg>`);
+  const RED_ICONS = [
+    svgIcon("<rect width='32' height='32' fill='#140000'/><path d='M7 6l9 21 9-21' fill='none' stroke='#ff1414' stroke-width='4'/>"),
+    svgIcon("<path d='M16 2 29 9.5v13L16 30 3 22.5v-13Z' fill='#200' stroke='#ff1414' stroke-width='2'/><path d='M10 12l6 4-6 4M22 12l-6 4 6 4' fill='none' stroke='#ff5a4a' stroke-width='2'/>"),
+    svgIcon("<rect width='32' height='32' fill='#ff1414'/><path d='M7 6l9 21 9-21' fill='none' stroke='#000' stroke-width='4'/>"),
+    svgIcon("<rect width='32' height='32' fill='#000'/><rect y='9' width='32' height='4' fill='#ff1414'/><rect y='20' width='20' height='2' fill='#800'/>"),
+  ];
+  const TITLE_WORDS = ["WELCOME BACK", "OPERATOR", "SIGNAL LOST", "D Y N A M I T E", "V", "NO SIGNAL", "WELCOME BACK, OPERATOR"];
+  const NOISE = "▓▒░█#%&@V";
+  const corrupt = (s, p) => [...s].map((c) => (Math.random() < p ? NOISE[(Math.random() * NOISE.length) | 0] : c)).join("");
+
+  function prepareIntroAudio() {
+    if (introAudio) return;
+    introAudio = new Audio(INTRO_AUDIO);
+    introAudio.preload = "auto";
+    introAudio.load();
+  }
+
+  // Plays the intro audio and runs the red static effect until it ends. Resolves when done.
+  function playHorror() {
+    return new Promise((resolve) => {
+      const audio = introAudio;
+      const horror = $("#horror");
+      const vfield = $("#vfield");
+      const canvas = $("#static");
+      const ctx = canvas.getContext("2d");
+      const img = ctx.createImageData(canvas.width, canvas.height);
+      const timers = [];
+      let raf = 0;
+      let visualsOn = false;
+      let done = false;
+
+      // TV static: random grey pixels with a red cast
+      let last = 0;
+      const drawStatic = (t) => {
+        raf = requestAnimationFrame(drawStatic);
+        if (t - last < 40) return;
+        last = t;
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const v = (Math.random() * 255) | 0;
+          d[i] = v; d[i + 1] = v * 0.25; d[i + 2] = v * 0.25; d[i + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+      };
+
+      // random red V marks
+      const spawnV = () => {
+        const v = document.createElement("span");
+        v.className = "hv";
+        v.textContent = "V";
+        const size = 12 + Math.random() ** 2 * 70;
+        const life = 0.35 + Math.random() * 1.1;
+        v.style.left = Math.random() * 100 + "%";
+        v.style.top = Math.random() * 100 + "%";
+        v.style.fontSize = size.toFixed(0) + "px";
+        v.style.rotate = (Math.random() * 30 - 15).toFixed(1) + "deg";
+        v.style.setProperty("--life", life.toFixed(2) + "s");
+        vfield.appendChild(v);
+        setTimeout(() => v.remove(), life * 1000 + 50);
+        timers.push(setTimeout(spawnV, 60 + Math.random() * 220));
+      };
+
+      // glitching browser tab: title and icon
+      const glitchTab = () => {
+        const word = TITLE_WORDS[(Math.random() * TITLE_WORDS.length) | 0];
+        document.title = Math.random() < 0.15 ? "​" : corrupt(word, 0.35);
+        favicon.href = RED_ICONS[(Math.random() * RED_ICONS.length) | 0];
+        timers.push(setTimeout(glitchTab, 70 + Math.random() * 180));
+      };
+
+      // occasional black-out / invert frames
+      const flashes = () => {
+        const cls = Math.random() < 0.6 ? "flash" : "invert";
+        horror.classList.add(cls);
+        setTimeout(() => horror.classList.remove(cls), 40 + Math.random() * 90);
+        blip(60 + Math.random() * 80, 0.08, "sawtooth", 0.02);
+        timers.push(setTimeout(flashes, 250 + Math.random() * 900));
+      };
+
+      const startVisuals = () => {
+        if (visualsOn || done) return;
+        visualsOn = true;
+        body.classList.add("horror");
+        raf = requestAnimationFrame(drawStatic);
+        spawnV(); glitchTab(); flashes();
+      };
+
+      // ---- scripted cues (seconds into the audio) ----
+      const crt = $("#crt");
+      const vtext = $("#vtext");
+      const powerDown = (targets, after) => {
+        blip(1800, 0.25, "sine", 0.04, 60);
+        targets.forEach((el) => el.classList.add("crt-off"));
+        timers.push(setTimeout(() => {
+          targets.forEach((el) => el.classList.remove("crt-off"));
+          after();
+        }, 380));
+      };
+      const CUES = [
+        { at: CUE_SHUTOFF, run: () => powerDown([$("#boot"), horror], () => body.classList.add("blackout")) },
+        { at: CUE_VTEXT, run: () => {
+          crt.classList.add("show-text");
+          vtext.classList.add("crt-on");
+          blip(70, 0.6, "sawtooth", 0.05, 40);
+        } },
+        { at: CUE_SHUTOFF2, run: () => powerDown([vtext], () => crt.classList.remove("show-text")) },
+      ];
+      let cueIdx = 0;
+      let fallbackStart = 0; // set when the audio can't play: cues then run on a plain timer
+      const now = () => (fallbackStart ? (performance.now() - fallbackStart) / 1000 : audio.currentTime);
+      let cueRaf = 0;
+      const cueLoop = () => {
+        if (done) return;
+        const t = now();
+        while (cueIdx < CUES.length && t >= CUES[cueIdx].at) CUES[cueIdx++].run();
+        if (fallbackStart && t >= FALLBACK_LENGTH) { end(); return; }
+        cueRaf = requestAnimationFrame(cueLoop);
+      };
+      // rAF pauses in background tabs; keep cues moving there too
+      const cueTimer = setInterval(() => { if (!done) { const t = now(); while (cueIdx < CUES.length && t >= CUES[cueIdx].at) CUES[cueIdx++].run(); if (fallbackStart && t >= FALLBACK_LENGTH) end(); } }, 100);
+
+      const end = () => {
+        if (done) return;
+        done = true;
+        timers.forEach(clearTimeout);
+        clearInterval(cueTimer);
+        cancelAnimationFrame(raf);
+        cancelAnimationFrame(cueRaf);
+        if (audio) { audio.pause(); audio.removeEventListener("timeupdate", onTime); }
+        body.classList.add("cut"); // hide the boot screen at once, no fade back to it
+        body.classList.remove("horror", "blackout");
+        crt.classList.remove("show-text");
+        vtext.classList.remove("crt-on", "crt-off");
+        horror.classList.remove("flash", "invert", "crt-off");
+        $("#boot").classList.remove("crt-off");
+        vfield.replaceChildren();
+        document.title = baseTitle;
+        favicon.href = baseIcon;
+        stopHorror = null;
+        resolve();
+      };
+      stopHorror = end;
+
+      const onTime = () => { if (audio.currentTime >= HORROR_START) startVisuals(); };
+      const useFallback = () => {
+        if (fallbackStart || done) return;
+        fallbackStart = performance.now() - (audio && audio.currentTime ? audio.currentTime * 1000 : 0);
+        startVisuals();
+      };
+
+      if (!audio) { useFallback(); cueRaf = requestAnimationFrame(cueLoop); return; }
+      audio.muted = muted;
+      audio.currentTime = 0;
+      audio.addEventListener("ended", end, { once: true });
+      audio.addEventListener("error", useFallback, { once: true });
+      if (HORROR_START > 0) audio.addEventListener("timeupdate", onTime);
+      else startVisuals();
+      audio.play().catch(useFallback);
+      cueRaf = requestAnimationFrame(cueLoop);
+      // safety net in case "ended" never arrives
+      timers.push(setTimeout(() => { if (!fallbackStart) end(); }, (FALLBACK_LENGTH + 4) * 1000));
+    });
+  }
+
+  async function runBoot() {
+    if (started) return;
+    started = true;
+    initAudio();
+    prepareIntroAudio();
+    body.classList.add("powering");
+    await wait(450);
+
+    body.classList.add("beam-on");
+    blip(220, 0.6, "sine", 0.05, 660);
+    await wait(650);
+
+    body.classList.add("frame-on");
+    blip(1400, 0.08, "triangle", 0.03);
+    await wait(850);
+
+    const log = $("#bootlog");
+    const bar = $(".bootbar i");
+    let i = 0;
+    let horrorDone = null;
+    for (const line of LINES) {
+      if (finished) return;
+      if (line.horror) horrorDone = playHorror();
+      const row = document.createElement("div");
+      if (line.cls) row.className = line.cls;
+      log.appendChild(row);
+      row.classList.add("caret");
+      if (line.v) {
+        const label = document.createElement("span");
+        row.appendChild(label);
+        await typeInto(label, line.t + " ", 14);
+        const dots = document.createElement("span");
+        dots.className = "dim";
+        row.appendChild(dots);
+        await typeInto(dots, ".".repeat(Math.max(3, DOTS - line.t.length)), 4);
+        await wait(90 + Math.random() * 160);
+        const val = document.createElement("span");
+        val.className = line.amb ? "amb" : "ok";
+        val.textContent = " " + line.v;
+        row.appendChild(val);
+        blip(line.amb ? 660 : 1320, 0.06, "square", 0.02);
+      } else {
+        await typeInto(row, line.t, line.cls === "big" ? 22 : 12);
+      }
+      row.classList.remove("caret");
+      i++;
+      bar.style.width = Math.round((i / LINES.length) * 100) + "%";
+      await wait(line.t ? 70 : 120);
+    }
+    if (horrorDone) await horrorDone;
+    if (finished) return;
+    blip(880, 0.12, "triangle", 0.04, 1760);
+    await wait(500);
+    finish();
+  }
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    skipping = true;
+    if (stopHorror) stopHorror();
+    if (introAudio) introAudio.pause();
+    body.classList.remove("booting");
+    body.classList.add("ready");
+    sessionStorage.setItem("dm-booted", "1");
+    setTimeout(() => $('[role="tab"][aria-selected="true"]').focus({ preventScroll: true }), 50);
+  }
+
+  function powerOn() { runBoot(); }
+
+  $("#power").addEventListener("click", powerOn);
+  $("#skip").addEventListener("click", () => { initAudio(); finish(); });
+  document.addEventListener("keydown", (e) => {
+    if (!body.classList.contains("booting")) return;
+    if (e.key === "Escape") { finish(); return; }
+    if (!started && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== "Tab") { e.preventDefault(); powerOn(); }
+  });
+
+  $("#replay").addEventListener("click", () => {
+    sessionStorage.removeItem("dm-booted");
+    location.reload();
+  });
+
+  // Returning in the same tab, or reduced-motion users: go straight to the device.
+  if (sessionStorage.getItem("dm-booted") === "1" || reduceMotion) finish();
+
+  /* ---------------- tabs ---------------- */
+  const tabs = $$('[role="tab"]');
+  function select(tab, focus = true) {
+    if (!tab || tab.getAttribute("aria-selected") === "true") return;
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      panel.hidden = !on;
+      if (on) {
+        panel.classList.remove("enter");
+        void panel.offsetWidth; // restart animation
+        panel.classList.add("enter");
+        $(".screen").scrollTop = 0;
+      }
+    });
+    if (focus) tab.focus({ preventScroll: true });
+    if (focus) playSfx("select");
+    history.replaceState(null, "", "#" + tab.id.replace("tab-", ""));
+  }
+  tabs.forEach((t) => t.addEventListener("click", () => select(t)));
+  $$("[data-goto]").forEach((b) => b.addEventListener("click", () => select($("#tab-" + b.dataset.goto))));
+
+  function cycle(dir) {
+    const i = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+    select(tabs[(i + dir + tabs.length) % tabs.length]);
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!body.classList.contains("ready") || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "q") cycle(-1);
+    else if (k === "e") cycle(1);
+    else if (["1", "2", "3", "4"].includes(k)) select(tabs[+k - 1]);
+    else if (document.activeElement?.getAttribute("role") === "tab") {
+      if (k === "arrowright") { e.preventDefault(); cycle(1); }
+      if (k === "arrowleft") { e.preventDefault(); cycle(-1); }
+    }
+  });
+
+  const fromHash = () => {
+    const t = $("#tab-" + location.hash.slice(1));
+    if (t) select(t, false);
+  };
+  fromHash();
+  window.addEventListener("hashchange", fromHash);
+
+  /* ---------------- download button ---------------- */
+  const toast = $("#toast");
+  let toastTimer;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+  }
+  const dl = $("#dl");
+  if (RELEASE_URL) {
+    const a = document.createElement("a");
+    a.href = RELEASE_URL;
+    a.className = "btn dl live";
+    a.id = "dl";
+    a.innerHTML = '<span class="dl-label">▼ DOWNLOAD MOD</span>';
+    dl.replaceWith(a);
+    $("#dl-note").textContent = "Latest release.";
+  } else {
+    dl.addEventListener("click", () => {
+      initAudio();
+      blip(180, 0.18, "square", 0.03, 120);
+      showToast("SUPPLY DROP NOT AVAILABLE — COMING SOON");
+    });
+    dl.addEventListener("mouseenter", () => blip(700, 0.04, "triangle", 0.02));
+  }
+
+  /* ---------------- clock ---------------- */
+  const clock = $("#clock");
+  const pad = (n) => String(n).padStart(2, "0");
+  const tickClock = () => {
+    const d = new Date();
+    clock.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  /* ---------------- hologram tilt ---------------- */
+  const device = $("#device");
+  if (!reduceMotion && matchMedia("(pointer: fine)").matches) {
+    let raf = 0;
+    window.addEventListener("mousemove", (e) => {
+      if (!body.classList.contains("ready")) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const dx = e.clientX / innerWidth - 0.5;
+        const dy = e.clientY / innerHeight - 0.5;
+        device.style.transform = `perspective(1600px) rotateX(${(-dy * 3).toFixed(2)}deg) rotateY(${(dx * 4).toFixed(2)}deg)`;
+      });
+    });
+    document.addEventListener("mouseleave", () => { device.style.transform = ""; });
+  }
+})();

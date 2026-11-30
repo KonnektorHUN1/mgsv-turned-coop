@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamite Modernized — Co-op for MGSV: The Phantom Pain</title>
+<meta name="description" content="Unofficial two-player co-op mod for Metal Gear Solid V: The Phantom Pain that runs on the current Steam version.">
+<meta name="theme-color" content="#05090a">
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9.5v13L16 30 3 22.5v-13Z' fill='%2305090a' stroke='%237fe8d6' stroke-width='2'/%3E%3Cpath d='M10 12l6 4-6 4M22 12l-6 4 6 4' fill='none' stroke='%23ffb547' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="booting">
+
+<div class="bg" aria-hidden="true"></div>
+<div class="scanlines" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+
+<!-- red static "horror" overlay, shown while the intro audio plays -->
+<div id="horror" aria-hidden="true">
+  <canvas id="static" width="320" height="180"></canvas>
+  <div class="tear"></div>
+  <div id="vfield"></div>
+</div>
+<div id="crt" aria-hidden="true">
+  <div id="vtext" data-text="V HAS COME TO">V HAS COME TO</div>
+</div>
+
+<!-- ===================== BOOT SEQUENCE ===================== -->
+<section id="boot" aria-label="Device start-up">
+  <div class="power-stage">
+    <p class="power-hint">FIELD TERMINAL // STANDBY</p>
+    <button id="power" type="button">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle class="ring" cx="32" cy="32" r="28"/>
+        <path d="M32 14v16" />
+        <path d="M21 21a16 16 0 1 0 22 0" />
+      </svg>
+      <span>POWER ON</span>
+    </button>
+    <p class="power-sub">click or press any key</p>
+  </div>
+
+  <div class="emitter" aria-hidden="true"><i></i></div>
+  <div class="beam" aria-hidden="true"></div>
+
+  <div class="boot-frame">
+    <span class="frame-h" aria-hidden="true"></span><span class="frame-v" aria-hidden="true"></span>
+    <div class="boot-inner">
+      <div id="bootlog" role="log" aria-live="polite"></div>
+      <div class="bootbar" aria-hidden="true"><i></i></div>
+    </div>
+  </div>
+
+  <button id="skip" type="button">SKIP INTRO ▸</button>
+</section>
+
+<!-- ===================== DEVICE UI ===================== -->
+<main id="device" aria-label="Dynamite Modernized">
+  <span class="corner tl" aria-hidden="true"></span><span class="corner tr" aria-hidden="true"></span>
+  <span class="corner bl" aria-hidden="true"></span><span class="corner br" aria-hidden="true"></span>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 2 29 9.5v13L16 30 3 22.5v-13Z" class="hex"/>
+        <path d="M10 12l6 4-6 4M22 12l-6 4 6 4" class="chev"/>
+      </svg>
+      <div>
+        <strong>DYNAMITE MODERNIZED</strong>
+        <small>CO-OP LINK // FIELD TERMINAL</small>
+      </div>
+    </div>
+    <div class="sys">
+      <span class="sig" aria-label="Signal: strong"><i></i><i></i><i></i><i></i></span>
+      <span class="clock" id="clock">--:--:--</span>
+      <button id="mute" type="button" aria-pressed="false" title="Sound on/off">SND ON</button>
+      <button id="replay" type="button" title="Play the start-up again">↻ REBOOT</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <span class="bumper" aria-hidden="true">Q</span>
+    <button role="tab" id="tab-mission" aria-controls="p-mission" aria-selected="true">MISSION</button>
+    <button role="tab" id="tab-features" aria-controls="p-features" aria-selected="false" tabindex="-1">FEATURES</button>
+    <button role="tab" id="tab-intel" aria-controls="p-intel" aria-selected="false" tabindex="-1">INTEL</button>
+    <button role="tab" id="tab-download" aria-controls="p-download" aria-selected="false" tabindex="-1">DOWNLOAD</button>
+    <span class="bumper" aria-hidden="true">E</span>
+  </nav>
+
+  <div class="screen">
+    <!-- MISSION -->
+    <section class="panel" role="tabpanel" id="p-mission" aria-labelledby="tab-mission">
+      <p class="eyebrow">OPERATION BRIEFING</p>
+      <h1>Two operators.<br>One mission.</h1>
+      <p class="lead">An unofficial co-op mod for <b>Metal Gear Solid V: The Phantom Pain</b> that runs on the
+        <b>current Steam version</b>. No rollback, no old game files. Play story missions with a friend,
+        clear the objectives together and exfil together.</p>
+
+      <div class="stats">
+        <div class="stat"><span>GAME VERSION</span><b>Current Steam build</b></div>
+        <div class="stat"><span>OPERATORS</span><b>2 players</b></div>
+        <div class="stat"><span>STATUS</span><b class="amber">Field testing</b></div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn ghost" data-goto="features">VIEW FEATURES ▸</button>
+        <button type="button" class="btn ghost" data-goto="download">DOWNLOAD ▸</button>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="panel" role="tabpanel" id="p-features" aria-labelledby="tab-features" hidden>
+      <p class="eyebrow">EQUIPMENT // CAPABILITIES</p>
+      <h2>What's synced</h2>
+      <ul class="cards">
+        <li class="card">
+          <span class="tag ok">WORKING</span>
+          <h3>Latest game version</h3>
+          <p>Ported to the newest Steam build. Keep your game up to date and still play co-op.</p>
+        </li>
+        <li class="card">
+          <span class="tag ok">WORKING</span>
+          <h3>Shared objectives</h3>
+          <p>When one player completes the mission objective, it's marked complete for both.</p>
+        </li>
+        <li class="card">
+          <span class="tag ok">WORKING</span>
+          <h3>Exfil together</h3>
+          <p>The mission ends only when both players are out, by helicopter or on foot. Whoever leaves first waits for the other.</p>
+        </li>
+        <li class="card">
+          <span class="tag ok">WORKING</span>
+          <h3>Shared battlefield</h3>
+          <p>Enemies, alerts, kills, extractions and respawns stay in sync between both games.</p>
+        </li>
+        <li class="card">
+          <span class="tag test">TESTING</span>
+          <h3>One support helicopter</h3>
+          <p>Either player can call it. It flies to the same landing zone for both and waits until everyone is aboard.</p>
+        </li>
+        <li class="card">
+          <span class="tag plan">PLANNED</span>
+          <h3>Shared infiltration</h3>
+          <p>Deploy into the mission together from the same insertion point.</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- INTEL -->
+    <section class="panel" role="tabpanel" id="p-intel" aria-labelledby="tab-intel" hidden>
+      <p class="eyebrow">INTEL // FIELD REPORTS</p>
+      <h2>Requirements</h2>
+      <ul class="list">
+        <li>A legitimate Steam copy of MGSV: The Phantom Pain for <b>each</b> player, updated to the latest version.</li>
+        <li>Both players on the <b>same mod version</b>.</li>
+        <li>Each other on your Steam friends list.</li>
+      </ul>
+
+      <h2>Known issues</h2>
+      <ul class="list warn">
+        <li>Enemy outfits can look different in each player's game.</li>
+        <li>Your partner's helicopter insertion isn't shown on your side.</li>
+        <li>A "partner went back into the hot zone" message can appear after the mission is already cleared.</li>
+      </ul>
+
+      <h2>Field log</h2>
+      <ol class="timeline">
+        <li><b>Port</b> Hook moved to the newest Steam build.</li>
+        <li><b>Exfil</b> Both players must leave before the mission ends.</li>
+        <li><b>Objectives</b> Mission status shared between players.</li>
+        <li class="now"><b>Heli</b> One shared support helicopter. In testing now.</li>
+      </ol>
+    </section>
+
+    <!-- DOWNLOAD -->
+    <section class="panel" role="tabpanel" id="p-download" aria-labelledby="tab-download" hidden>
+      <p class="eyebrow">SUPPLY DROP</p>
+      <h2>Download</h2>
+      <p class="lead">The first public build will be released here once field testing is finished.</p>
+
+      <div class="drop">
+        <button type="button" id="dl" class="btn dl" aria-disabled="true" aria-describedby="dl-note">
+          <span class="dl-label">▼ DOWNLOAD MOD</span>
+          <span class="dl-soon">COMING SOON</span>
+        </button>
+        <p id="dl-note" class="small">Not released yet.</p>
+      </div>
+
+      <h2>Credits</h2>
+      <p>Built on <a href="https://github.com/unknown321/dynamite" target="_blank" rel="noopener">Dynamite</a> by unknown321, the original MGSV co-op mod. Thanks to its author and contributors.</p>
+      <p class="small disclaimer">Unofficial fan project. Not affiliated with or endorsed by Konami. Metal Gear Solid V: The Phantom Pain is a trademark of its owner. You need your own legitimate copy of the game.</p>
+    </section>
+  </div>
+
+  <footer class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <span>LINK STABLE</span><span>SYNC CHANNEL OPEN</span><span>OBJECTIVES SHARED</span><span>EXFIL: BOTH OPERATORS REQUIRED</span><span>SUPPORT HELI: TESTING</span><span>RELEASE: COMING SOON</span>
+      <span>LINK STABLE</span><span>SYNC CHANNEL OPEN</span><span>OBJECTIVES SHARED</span><span>EXFIL: BOTH OPERATORS REQUIRED</span><span>SUPPORT HELI: TESTING</span><span>RELEASE: COMING SOON</span>
+    </div>
+  </footer>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
