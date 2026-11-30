@@ -1633,7 +1633,6 @@ function e.Messages()
 	return Tpp.StrCode32Table({
 		Player = {
 			{ msg = "Dead", func = e.OnPlayerDead, option = { isExecGameOver = true } },
-			{ msg = "RideHelicopter", func = function() e.DynamiteOnRideHeli() end },
 			{
 				msg = "Exit",
 				sender = "outerZone",
@@ -1697,6 +1696,9 @@ function e.Messages()
 				msg = "RideHelicopter",
 				func = function()
 					t("Timer_PlayCommonRadioOnRideHelicopter", 1)
+					-- co-op: one handler per message name in this table (a second entry would replace this one),
+					-- so the shared-Pequod hook is called from here
+					e.DynamiteOnRideHeli()
 				end,
 			},
 			{
@@ -3234,9 +3236,12 @@ function e.DynamiteExfilUpdate()
 		if partnerKind > 0 then
 			Dynamite.Log("exfil: announce partner out (kind " .. tostring(partnerKind) .. ")")
 			TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_partner_out")
-		else
+		elseif Dynamite.GetMemberCount() >= 2 then
 			Dynamite.Log("exfil: announce partner back in hot zone")
 			TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_partner_back")
+		else
+			-- partner state was cleared because the session closed (e.g. after mission clear): not a real return
+			Dynamite.Log("exfil: partner state cleared, session closed or partner gone (no announce)")
 		end
 	end
 	e.DynamiteHeliUpdate(resendDue)
