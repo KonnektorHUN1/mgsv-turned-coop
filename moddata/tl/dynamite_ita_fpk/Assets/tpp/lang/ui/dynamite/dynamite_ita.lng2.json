@@ -106,7 +106,7 @@
     {
       "lang_id": "dynamite_lobby_follow_host",
       "color": 5,
-      "value": "Connected: following the host into the mission, choose your loadout"
+      "value": "Following the host into the mission: choose your loadout, it starts with the host"
     },
     {
       "lang_id": "dynamite_lobby_confirm_now",
@@ -117,6 +117,11 @@
       "lang_id": "dynamite_lobby_late_join",
       "color": 5,
       "value": "Connected after your mission had loaded: you may not see each other. Abort to the ACC and follow the host again"
+    },
+    {
+      "lang_id": "dynamite_lobby_prep_retry",
+      "color": 5,
+      "value": "Couldn't connect from the loadout screen: connecting from here, the loadout will reopen"
     }
   ]
 }

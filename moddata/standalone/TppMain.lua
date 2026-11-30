@@ -171,6 +171,7 @@ function e.OnAllocate(n)
 		-- back in the ACC: an old landing point pick must not send a client anywhere
 		if TppMission.IsHelicopterSpace(vars.missionCode) then
 			pcall(Dynamite.SetLobbyData, "dyn_select", "")
+			pcall(Dynamite.SetLobbyData, "dyn_deploy", "")
 		end
 	end
 	TppMission.dyn_hostReadyAt = nil
@@ -911,6 +912,10 @@ function e.OnMessage(n, e, i, a, p, t, o)
 	-- co-op: share the host's landing point pick in the ACC (category, message, args)
 	if TppMission.DynamiteIsSelectLandPoint and TppMission.DynamiteIsSelectLandPoint(e, i) then
 		pcall(TppMission.DynamiteOnSelectLandPoint, a, p, t, o)
+	end
+	-- co-op: share the host's deployment time when it confirms the loadout
+	if TppMission.DynamiteIsPrepEnd and TppMission.DynamiteIsPrepEnd(e, i) then
+		pcall(TppMission.DynamiteOnPrepEnd, a)
 	end
 	local n = mvars
 	local s = ""

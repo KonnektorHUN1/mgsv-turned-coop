@@ -3270,7 +3270,7 @@ e.DYN_LOBBY_MESSAGES = {
 	[6] = "dynamite_lobby_invite_sent",
 	[7] = "dynamite_lobby_pick_friend",
 }
-e.DYN_LOBBY_RETRY = 3 -- s between automatic connection attempts of the client (research build: 3, else 10)
+e.DYN_LOBBY_RETRY = 3 -- s between automatic connection attempts of the client
 e.DYN_LOBBY_HANDSHAKE_TIMEOUT = 40 -- s a started connection may take before the client resets it and tries again
 e.DYN_HOST_READY_DELAY = 15 -- s after the host's mission game start before clients are told to connect (on foot)
 e.DYN_HOST_READY_FALLBACK = 120 -- s, helicopter insertion: if LandingFromHeli never comes
@@ -3278,9 +3278,9 @@ e.DYN_HOST_READY_FALLBACK = 120 -- s, helicopter insertion: if LandingFromHeli n
 -- (the FOB scripts do the same explicitly) and announces "ready" at once, so a partner still in the loadout screen
 -- can connect while the host is loading or flying in, and then load the mission connected. If the game still
 -- refuses until the host has landed, the client just keeps retrying and connects then.
--- Off since the 2026-11-30 test: SessionEnableAccept(true) right after creating the session did not let the
--- client connect any earlier (it still only works once the host has landed).
-e.DYN_EARLY_ACCEPT = true -- research build: "ready" as soon as the host's session exists
+-- Standard since the 2026-11-30 test: "ready" as soon as the host's session exists (start of its loading). With the
+-- session structs cleared, the partner connects about a second later and loads the mission connected.
+e.DYN_EARLY_ACCEPT = true
 function e.DynamiteEarlyAccept()
 	if not e.DYN_EARLY_ACCEPT then
 		return
@@ -3338,10 +3338,18 @@ function e.DynamiteLobbyUpdate()
 		return
 	end
 	if e.DYN_FOLLOW_BEFORE_CONNECT then
-		-- fly in together: follow the host's pick right away, connect later inside the mission
+		-- open the loadout screen as soon as the host picks the landing zone
 		e.DynamiteFollowHost(0, now)
 	end
 	local hostMission = Dynamite.GetHostReadyMission()
+	e.DynamitePrepUpdate(now, hostMission)
+	if e.dyn_prepRetryAnnounce then
+		local okSeq, seq = pcall(TppSequence.GetCurrentSequenceName)
+		if okSeq and seq == "Seq_Game_MainGame" then
+			e.dyn_prepRetryAnnounce = false
+			TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_prep_retry")
+		end
+	end
 	if hostMission == 0 then
 		return
 	end
@@ -3399,9 +3407,14 @@ e.DYN_FOLLOW_DELAY = 3 -- s after the connection is established before the clien
 -- Fly in together (experiment): the client follows the host's pick as soon as it is published, so both load the
 -- mission at the same time; the client then connects inside the mission once the host has landed. false = the
 -- tested order: connect in the ACC first, then follow.
--- Off since the 2026-11-30 tests: a client in the loadout screen cannot connect (every attempt fails at once),
--- and connecting after its mission has loaded does not add it to the host's mission (players invisible).
-e.DYN_FOLLOW_BEFORE_CONNECT = false
+-- On: the partner's loadout screen opens as soon as the host picks the landing zone; when the host confirms (its
+-- session appears) the partner connects from the loadout screen and confirms automatically with the host's
+-- deployment time, so both start loading within seconds. Connecting from the loadout screen failed before the
+-- session structs were cleared; if it still fails, the partner backs out to the ACC after DYN_PREP_CONNECT_GIVEUP
+-- seconds, connects there and the loadout screen opens again (it must never load the mission unconnected).
+e.DYN_FOLLOW_BEFORE_CONNECT = true
+e.DYN_PREP_CONNECT_GIVEUP = 20
+e.DYN_PREP_CONFIRM_DELAY = 1 -- s after the connection before the automatic confirm
 function e.DynamiteIsSelectLandPoint(category, msg)
 	if not e.dyn_scTerminal then
 		e.dyn_scTerminal = Fox.StrCode32("Terminal")
@@ -3444,21 +3457,26 @@ function e.DynamiteFollowHost(hostMission, now)
 	if not e.IsHelicopterSpace(vars.missionCode) then
 		return
 	end
-	if not e.DYN_FOLLOW_BEFORE_CONNECT then
+	local v = Dynamite.GetLobbyData("dyn_select")
+	if v == "" or v == e.dyn_selectApplied then
+		return
+	end
+	-- follow before connecting, unless connecting from the loadout screen already failed for this pick
+	local before = e.DYN_FOLLOW_BEFORE_CONNECT and e.dyn_prepGaveUpPick ~= v
+	if hostMission == 0 and not before then
+		return -- the early call; this pick is followed once connected
+	end
+	if not before then
 		e.dyn_connectedAt = e.dyn_connectedAt or now
 		if now - e.dyn_connectedAt < e.DYN_FOLLOW_DELAY then
 			return
 		end
 	end
-	local v = Dynamite.GetLobbyData("dyn_select")
-	if v == "" or v == e.dyn_selectApplied then
-		return
-	end
 	local missionCode, heliRoute, layoutCode, clusterCategory = e.DynamiteParseSelect(v)
 	if missionCode == nil or not TppMain.IsCoop(missionCode) then
 		return
 	end
-	if not e.DYN_FOLLOW_BEFORE_CONNECT and missionCode ~= hostMission then
+	if not before and missionCode ~= hostMission then
 		return
 	end
 	e.dyn_selectApplied = v
@@ -3474,6 +3492,72 @@ function e.DynamiteFollowHost(hostMission, now)
 	local ok, err = pcall(TppUI.FadeOut, TppUI.FADE_SPEED.FADE_HIGHESTSPEED, "OnSelectLandingPoint")
 	if not ok then
 		Dynamite.Log("lobby: following the host failed: " .. tostring(err))
+	end
+end
+-- dynamite synced loadout confirm (client, every frame in the ACC): uses the ACC sequence's own steps
+--   confirm = deployment time into mvars.heliSpace_selectedDeployTime + SetNextSequence("Seq_Game_MissionPreparationEnd")
+--   back out = TppMission.OnAbortMissionPreparation + fade "OnMissionPreparationAbort" (as the loadout screen's Back)
+function e.DynamiteIsPrepEnd(category, msg)
+	if not e.dyn_scPrepEnd then
+		e.dyn_scUI = Fox.StrCode32("UI")
+		e.dyn_scPrepEnd = Fox.StrCode32("MissionPrep_End")
+	end
+	return category == e.dyn_scUI and msg == e.dyn_scPrepEnd
+end
+-- host, from TppMain.OnMessage: the host confirmed its loadout with this deployment time
+function e.DynamiteOnPrepEnd(deployTime)
+	if not Dynamite.IsHost() or not e.IsHelicopterSpace(vars.missionCode) then
+		return
+	end
+	Dynamite.SetLobbyData("dyn_deploy", tostring(deployTime))
+	Dynamite.Log("lobby: host confirmed the loadout, deployment time " .. tostring(deployTime))
+end
+function e.DynamitePrepUpdate(now, hostMission)
+	if not e.IsHelicopterSpace(vars.missionCode) then
+		return
+	end
+	local okSeq, seq = pcall(TppSequence.GetCurrentSequenceName)
+	if not okSeq then
+		return
+	end
+	local deploy = tonumber(Dynamite.GetLobbyData("dyn_deploy"))
+	-- confirmed by hand: still use the host's deployment time
+	if deploy and seq == "Seq_Game_MissionPreparationEnd" and mvars.heliSpace_selectedDeployTime ~= deploy then
+		mvars.heliSpace_selectedDeployTime = deploy
+		Dynamite.Log("lobby: deployment time set to the host's (" .. tostring(deploy) .. ")")
+	end
+	if seq ~= "Seq_Game_MissionPreparationTop" then
+		e.dyn_prepConnectedAt = nil
+		e.dyn_prepReadySince = nil
+		return
+	end
+	local _, connected = Dynamite.GetSessionState()
+	if connected then
+		e.dyn_prepReadySince = nil
+		e.dyn_prepConnectedAt = e.dyn_prepConnectedAt or now
+		if deploy and now - e.dyn_prepConnectedAt >= e.DYN_PREP_CONFIRM_DELAY then
+			e.dyn_prepConnectedAt = nil
+			mvars.heliSpace_selectedDeployTime = deploy
+			Dynamite.Log("lobby: connected in the loadout screen, confirming with the host's deployment time " .. tostring(deploy))
+			TppSequence.SetNextSequence("Seq_Game_MissionPreparationEnd")
+		end
+		return
+	end
+	e.dyn_prepConnectedAt = nil
+	if hostMission == 0 then
+		e.dyn_prepReadySince = nil
+		return
+	end
+	-- host is ready but we can't connect from here: back out to the ACC, connect there, the loadout reopens
+	e.dyn_prepReadySince = e.dyn_prepReadySince or now
+	if now - e.dyn_prepReadySince > e.DYN_PREP_CONNECT_GIVEUP then
+		e.dyn_prepReadySince = nil
+		e.dyn_prepGaveUpPick = e.dyn_selectApplied
+		e.dyn_selectApplied = nil
+		Dynamite.Log("lobby: no connection from the loadout screen after " .. tostring(e.DYN_PREP_CONNECT_GIVEUP) .. " s, backing out to the ACC to connect")
+		TppMission.OnAbortMissionPreparation()
+		TppUI.FadeOut(TppUI.FADE_SPEED.FADE_HIGHESTSPEED, "OnMissionPreparationAbort")
+		e.dyn_prepRetryAnnounce = true
 	end
 end
 -- called every frame from e.Update()
