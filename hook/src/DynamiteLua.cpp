@@ -7,6 +7,7 @@
 #include "spdlog/spdlog.h"
 #include "SteamLobby.h"
 
+#include <chrono>
 #include <cstring>
 
 namespace Dynamite {
@@ -450,6 +451,14 @@ namespace Dynamite {
         return 1;
     }
 
+    // Dynamite.GetRealTime(): wall-clock seconds (steady clock). The game's own timers stand still while a
+    // mission is loading, so waits during the loading screen use this one.
+    int l_GetRealTime(lua_State *L) {
+        const auto now = std::chrono::steady_clock::now().time_since_epoch();
+        lua_pushnumber(L, std::chrono::duration<double>(now).count());
+        return 1;
+    }
+
     // Dynamite.HasLobbyPartner(): is someone else in our lobby (or are we in someone's)?
     int l_HasLobbyPartner(lua_State *L) {
         lua_pushboolean(L, SteamLobby::GetPartnerSteamID() != 0);
@@ -603,6 +612,7 @@ namespace Dynamite {
             {"SetLobbyMemberData", l_SetLobbyMemberData},
             {"GetPartnerMemberData", l_GetPartnerMemberData},
             {"HasLobbyPartner", l_HasLobbyPartner},
+            {"GetRealTime", l_GetRealTime},
             {"OpenInviteDialog", l_OpenInviteDialog},
             {"IsLobbyClient", l_IsLobbyClient},
             {"SetLobbyReady", l_SetLobbyReady},

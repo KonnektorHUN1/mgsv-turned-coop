@@ -3684,10 +3684,12 @@ function e.DynamiteLoadingSync()
 		Dynamite.Log("loading sync: partner not connected and not following, not waiting")
 		return
 	end
-	local start = Time.GetRawElapsedTimeSinceStartUp()
+	-- Time.GetRawElapsedTimeSinceStartUp stands still during loading (test 2026-12-01: "0.0 s" after a 14.8 s
+	-- wait), so the timeout uses the hook's wall clock
+	local start = Dynamite.GetRealTime()
 	Dynamite.Log("loading sync: waiting on the loading screen for the partner")
 	while true do
-		local elapsed = Time.GetRawElapsedTimeSinceStartUp() - start
+		local elapsed = Dynamite.GetRealTime() - start
 		if Dynamite.GetPartnerMemberData("dyn_loaded") == code then
 			Dynamite.Log(string.format("loading sync: partner loaded after %.1f s, starting", elapsed))
 			return
