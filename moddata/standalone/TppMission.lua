@@ -3416,7 +3416,7 @@ e.DYN_FOLLOW_DELAY = 3 -- s after the connection is established before the clien
 -- seconds, connects there and the loadout screen opens again (it must never load the mission unconnected).
 e.DYN_FOLLOW_BEFORE_CONNECT = true
 e.DYN_PREP_CONNECT_GIVEUP = 20
-e.DYN_PREP_CONFIRM_DELAY = 0.5 -- s after the session was created before the automatic confirm
+e.DYN_PREP_CONFIRM_DELAY = 0.5 -- s after the connection is established before the automatic confirm
 function e.DynamiteIsSelectLandPoint(category, msg)
 	if not e.dyn_scTerminal then
 		e.dyn_scTerminal = Fox.StrCode32("Terminal")
@@ -3482,6 +3482,7 @@ function e.DynamiteFollowHost(hostMission, now)
 		return
 	end
 	e.dyn_selectApplied = v
+	pcall(Dynamite.SetLobbyMemberData, "dyn_follow", tostring(missionCode))
 	Dynamite.Log("lobby: following the host into mission " .. tostring(missionCode) .. " (" .. v .. ")")
 	TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_follow_host")
 	-- do what the ACC's own landing point handler does: remember the pick and fade out; the ACC sequence's
@@ -3589,16 +3590,17 @@ function e.DynamitePrepUpdate(now, hostMission)
 		e.dyn_prepReadySince = nil
 		return
 	end
-	-- the session exists as soon as CreateClientSession succeeds; the handshake ("connection established") can
-	-- take several seconds more, and loading the mission meanwhile syncs fine (tests 2026-11-30 / 12-01)
-	local created, connected = Dynamite.GetSessionState()
-	if created or connected then
+	-- wait for "connection established", not just a created session: a partner that starts loading during the
+	-- handshake is invisible in the host's mission (test 2026-12-01 21:42). The host waits for us on its loading
+	-- screen, so the few seconds of handshake don't make us land later.
+	local _, connected = Dynamite.GetSessionState()
+	if connected then
 		e.dyn_prepReadySince = nil
 		e.dyn_prepConnectedAt = e.dyn_prepConnectedAt or now
 		if deploy and now - e.dyn_prepConnectedAt >= e.DYN_PREP_CONFIRM_DELAY then
 			e.dyn_prepConnectedAt = nil
 			mvars.heliSpace_selectedDeployTime = deploy
-			Dynamite.Log("lobby: session up in the loadout screen, confirming with the host's deployment time " .. tostring(deploy))
+			Dynamite.Log("lobby: connected in the loadout screen, confirming with the host's deployment time " .. tostring(deploy))
 			e.dyn_inPrep = false
 			TppSequence.SetNextSequence("Seq_Game_MissionPreparationEnd")
 		end
@@ -3674,9 +3676,12 @@ function e.DynamiteLoadingSync()
 	if not Dynamite.IsHost() then
 		return
 	end
+	-- wait if the partner is connected or is following us into this mission (its connection may still be
+	-- coming up: at the end of our initialisation it often is not established yet)
 	local okP, hasPartner = pcall(Dynamite.HasLobbyPartner)
-	if not okP or not hasPartner or Dynamite.GetMemberCount() < 2 then
-		Dynamite.Log("loading sync: no connected partner, not waiting")
+	local following = okP and hasPartner and Dynamite.GetPartnerMemberData("dyn_follow") == code
+	if not okP or not hasPartner or (Dynamite.GetMemberCount() < 2 and not following) then
+		Dynamite.Log("loading sync: partner not connected and not following, not waiting")
 		return
 	end
 	local start = Time.GetRawElapsedTimeSinceStartUp()
@@ -3687,8 +3692,8 @@ function e.DynamiteLoadingSync()
 			Dynamite.Log(string.format("loading sync: partner loaded after %.1f s, starting", elapsed))
 			return
 		end
-		if not Dynamite.HasLobbyPartner() or Dynamite.GetMemberCount() < 2 then
-			Dynamite.Log(string.format("loading sync: partner gone after %.1f s, starting", elapsed))
+		if not Dynamite.HasLobbyPartner() or Dynamite.GetPartnerMemberData("dyn_follow") ~= code then
+			Dynamite.Log(string.format("loading sync: partner left or stopped following after %.1f s, starting", elapsed))
 			return
 		end
 		if elapsed > e.DYN_LOAD_SYNC_TIMEOUT then

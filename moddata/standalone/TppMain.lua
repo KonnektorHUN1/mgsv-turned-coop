@@ -167,6 +167,10 @@ function e.OnAllocate(n)
 	TppSave.WaitingAllEnqueuedSaveOnStartMission()
 	-- co-op loading sync: not at the end of loading for any mission yet
 	pcall(Dynamite.SetLobbyMemberData, "dyn_loaded", "0")
+	-- the partner keeps "following mission X" while loading X; cleared when back in the ACC
+	if TppMission.IsHelicopterSpace(vars.missionCode) then
+		pcall(Dynamite.SetLobbyMemberData, "dyn_follow", "0")
+	end
 	-- Steam invite: not ready in any mission while loading (set again after OnMissionGameStart)
 	if Dynamite.IsHost() then
 		pcall(Dynamite.SetLobbyReady, 0)
