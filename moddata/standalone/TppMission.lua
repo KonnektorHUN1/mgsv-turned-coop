@@ -3582,7 +3582,9 @@ function e.DynamitePrepUpdate(now, hostMission)
 		return
 	end
 	local deploy = tonumber(Dynamite.GetLobbyData("dyn_deploy"))
-	if not e.dyn_inPrep or e.dyn_prepEditing then
+	-- (the loadout screen sends MissionPrep_StartEdit as soon as it opens and no EndEdit while on its main page,
+	-- so "editing" says nothing about sub-menus: only whether the screen is open counts)
+	if not e.dyn_inPrep then
 		e.dyn_prepConnectedAt = nil
 		e.dyn_prepReadySince = nil
 		return
