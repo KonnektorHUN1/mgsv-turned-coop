@@ -42,6 +42,8 @@ namespace Dynamite {
             using SetRichPresenceFn = bool (*)(void *, const char *, const char *);
             using InviteUserToGameFn = bool (*)(void *, uint64_t, const char *);
             using ActivateOverlayFn = void (*)(void *, const char *);
+            using SetLobbyMemberDataFn = void (*)(void *, uint64_t, const char *, const char *);
+            using GetLobbyMemberDataFn = const char *(*)(void *, uint64_t, uint64_t, const char *);
 
             constexpr int k_iLobbyCreated = 513;          // LobbyCreated_t
             constexpr int k_iLobbyEnter = 504;            // LobbyEnter_t
@@ -71,6 +73,8 @@ namespace Dynamite {
                 SetRichPresenceFn setRichPresence = nullptr;
                 InviteUserToGameFn inviteUserToGame = nullptr;
                 ActivateOverlayFn activateOverlay = nullptr;
+                SetLobbyMemberDataFn setLobbyMemberData = nullptr;
+                GetLobbyMemberDataFn getLobbyMemberData = nullptr;
             } api;
 
             struct State {
@@ -301,7 +305,9 @@ namespace Dynamite {
                           Get(m, "SteamAPI_RegisterCallback", api.registerCallback) &&
                           Get(m, "SteamAPI_ISteamFriends_SetRichPresence", api.setRichPresence) &&
                           Get(m, "SteamAPI_ISteamFriends_InviteUserToGame", api.inviteUserToGame) &&
-                          Get(m, "SteamAPI_ISteamFriends_ActivateGameOverlay", api.activateOverlay);
+                          Get(m, "SteamAPI_ISteamFriends_ActivateGameOverlay", api.activateOverlay) &&
+                          Get(m, "SteamAPI_ISteamMatchmaking_SetLobbyMemberData", api.setLobbyMemberData) &&
+                          Get(m, "SteamAPI_ISteamMatchmaking_GetLobbyMemberData", api.getLobbyMemberData);
                 if (!ok) {
                     failed = true;
                     return false;
@@ -428,6 +434,23 @@ namespace Dynamite {
                 return "";
             }
             const char *v = api.getLobbyData(api.matchmaking, st.lobby, key.c_str());
+            return v == nullptr ? "" : v;
+        }
+
+        bool SetMemberData(const std::string &key, const std::string &value) {
+            if (!api.resolved || st.lobby == 0) {
+                return false;
+            }
+            api.setLobbyMemberData(api.matchmaking, st.lobby, key.c_str(), value.c_str());
+            spdlog::info("lobby: my member data {} = \"{}\"", key, value);
+            return true;
+        }
+
+        std::string GetPartnerMemberData(const std::string &key) {
+            if (!api.resolved || st.lobby == 0 || st.partner == 0) {
+                return "";
+            }
+            const char *v = api.getLobbyMemberData(api.matchmaking, st.lobby, st.partner, key.c_str());
             return v == nullptr ? "" : v;
         }
 

@@ -165,6 +165,8 @@ function e.OnAllocate(n)
 	u = 0
 	TppUI.FadeOut(TppUI.FADE_SPEED.FADE_MOMENT, nil, nil)
 	TppSave.WaitingAllEnqueuedSaveOnStartMission()
+	-- co-op loading sync: not at the end of loading for any mission yet
+	pcall(Dynamite.SetLobbyMemberData, "dyn_loaded", "0")
 	-- Steam invite: not ready in any mission while loading (set again after OnMissionGameStart)
 	if Dynamite.IsHost() then
 		pcall(Dynamite.SetLobbyReady, 0)
@@ -570,6 +572,8 @@ function e.OnInitialize(n)
 	end
 	TppDemo.UpdateNuclearAbolitionFlag()
 	TppQuest.AcquireKeyItemOnMissionStart()
+	-- co-op: both games leave the loading screen together (the host waits here for the partner)
+	TppMission.DynamiteLoadingSync()
 end
 function e.SetUpdateFunction(e)
 	a = {}

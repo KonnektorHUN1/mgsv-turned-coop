@@ -3658,6 +3658,46 @@ function e.DynamiteRideLogUpdate()
 	Dynamite.Log("ride: player0 " .. e.DynamiteFormatPos(ok0, p0) .. " | player1 " .. e.DynamiteFormatPos(ok1, p1)
 		.. " | our heli " .. e.DynamiteFormatPos(okH, ph))
 end
+-- Loading sync: the partner loads more slowly than the host (2026-12-01: started 6 s later, landed 46 s later).
+-- At the end of mission initialisation (TppMain.OnInitialize, which runs as a coroutine during the loading
+-- screen) every co-op player marks "loaded <mission>" in its own lobby member data; the host then waits there
+-- until the partner has done the same, so both leave the loading screen and fly in together. No wait without a
+-- connected partner; DYN_LOAD_SYNC_TIMEOUT s at most.
+e.DYN_LOAD_SYNC = true
+e.DYN_LOAD_SYNC_TIMEOUT = 90
+function e.DynamiteLoadingSync()
+	if not e.DYN_LOAD_SYNC or e.IsHelicopterSpace(vars.missionCode) or not TppMain.IsCoop(vars.missionCode) then
+		return
+	end
+	local code = tostring(vars.missionCode)
+	pcall(Dynamite.SetLobbyMemberData, "dyn_loaded", code)
+	if not Dynamite.IsHost() then
+		return
+	end
+	local okP, hasPartner = pcall(Dynamite.HasLobbyPartner)
+	if not okP or not hasPartner or Dynamite.GetMemberCount() < 2 then
+		Dynamite.Log("loading sync: no connected partner, not waiting")
+		return
+	end
+	local start = Time.GetRawElapsedTimeSinceStartUp()
+	Dynamite.Log("loading sync: waiting on the loading screen for the partner")
+	while true do
+		local elapsed = Time.GetRawElapsedTimeSinceStartUp() - start
+		if Dynamite.GetPartnerMemberData("dyn_loaded") == code then
+			Dynamite.Log(string.format("loading sync: partner loaded after %.1f s, starting", elapsed))
+			return
+		end
+		if not Dynamite.HasLobbyPartner() or Dynamite.GetMemberCount() < 2 then
+			Dynamite.Log(string.format("loading sync: partner gone after %.1f s, starting", elapsed))
+			return
+		end
+		if elapsed > e.DYN_LOAD_SYNC_TIMEOUT then
+			Dynamite.Log(string.format("loading sync: timeout after %.1f s, starting without the partner", elapsed))
+			return
+		end
+		coroutine.yield()
+	end
+end
 -- called every frame from e.Update()
 function e.DynamiteExfilUpdate()
 	if not TppMain.IsCoop(vars.missionCode) then

@@ -437,6 +437,25 @@ namespace Dynamite {
         return 1;
     }
 
+    // Dynamite.SetLobbyMemberData(key, value): our own per-member lobby data
+    int l_SetLobbyMemberData(lua_State *L) {
+        lua_pushboolean(L, SteamLobby::SetMemberData(luaL_checkstring(L, 1), luaL_checkstring(L, 2)));
+        return 1;
+    }
+
+    // Dynamite.GetPartnerMemberData(key): the other lobby member's per-member data ("" if none)
+    int l_GetPartnerMemberData(lua_State *L) {
+        const auto v = SteamLobby::GetPartnerMemberData(luaL_checkstring(L, 1));
+        lua_pushstring(L, v.c_str());
+        return 1;
+    }
+
+    // Dynamite.HasLobbyPartner(): is someone else in our lobby (or are we in someone's)?
+    int l_HasLobbyPartner(lua_State *L) {
+        lua_pushboolean(L, SteamLobby::GetPartnerSteamID() != 0);
+        return 1;
+    }
+
     // client: the mission the host is ready in (0 = none)
     int l_GetHostReadyMission(lua_State *L) {
         lua_pushinteger(L, SteamLobby::GetHostReadyMission());
@@ -581,6 +600,9 @@ namespace Dynamite {
             {"GetSessionState", l_GetSessionState},
             {"SetLobbyData", l_SetLobbyData},
             {"GetLobbyData", l_GetLobbyData},
+            {"SetLobbyMemberData", l_SetLobbyMemberData},
+            {"GetPartnerMemberData", l_GetPartnerMemberData},
+            {"HasLobbyPartner", l_HasLobbyPartner},
             {"OpenInviteDialog", l_OpenInviteDialog},
             {"IsLobbyClient", l_IsLobbyClient},
             {"SetLobbyReady", l_SetLobbyReady},
