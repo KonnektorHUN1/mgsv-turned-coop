@@ -2776,6 +2776,7 @@ function e.Update()
 	local s = e.GetMissionName()
 	e.DynamiteLobbyUpdate()
 	e.DynamiteExfilUpdate()
+	e.DynamiteRideLogUpdate()
 	if n.mis_needSetCanMissionClear then
 		e._SetCanMissionClear()
 	end
@@ -3174,6 +3175,7 @@ function e.DynamiteHeliReportCall(source)
 end
 -- from the Player RideHelicopter message (local player boarded)
 function e.DynamiteOnRideHeli()
+	mvars.dyn_rideLogUntil = nil -- research log: keep logging for the exfil ride
 	if not e.DynamiteHeliCoopActive() then
 		return
 	end
@@ -3313,6 +3315,7 @@ function e.DynamiteHostReadySoon()
 end
 -- Player "LandingFromHeli": the host stepped out of the insertion helicopter
 function e.DynamiteOnLandingFromHeli()
+	mvars.dyn_rideLogUntil = Time.GetRawElapsedTimeSinceStartUp() + e.DYN_RIDE_LOG_AFTER_LANDING
 	if e.dyn_hostWaitLanding and e.dyn_hostReadyAt then
 		e.dyn_hostWaitLanding = false
 		e.dyn_hostReadyAt = Time.GetRawElapsedTimeSinceStartUp() + 1
@@ -3344,6 +3347,7 @@ function e.DynamiteLobbyUpdate()
 	end
 	local hostMission = Dynamite.GetHostReadyMission()
 	e.DynamitePrepUpdate(now, hostMission)
+	e.DynamiteApplyHostClock()
 	if e.dyn_prepRetryAnnounce and not e.dyn_inPrep then
 		e.dyn_prepRetryAnnounce = false
 		TppUiCommand.AnnounceLogViewLangId("dynamite_lobby_prep_retry")
@@ -3412,7 +3416,7 @@ e.DYN_FOLLOW_DELAY = 3 -- s after the connection is established before the clien
 -- seconds, connects there and the loadout screen opens again (it must never load the mission unconnected).
 e.DYN_FOLLOW_BEFORE_CONNECT = true
 e.DYN_PREP_CONNECT_GIVEUP = 20
-e.DYN_PREP_CONFIRM_DELAY = 1 -- s after the connection before the automatic confirm
+e.DYN_PREP_CONFIRM_DELAY = 0.5 -- s after the session was created before the automatic confirm
 function e.DynamiteIsSelectLandPoint(category, msg)
 	if not e.dyn_scTerminal then
 		e.dyn_scTerminal = Fox.StrCode32("Terminal")
@@ -3510,6 +3514,30 @@ function e.DynamiteOnPrepEnd(deployTime)
 	Dynamite.SetLobbyData("dyn_deploy", tostring(deployTime))
 	Dynamite.Log("lobby: host confirmed the loadout, deployment time " .. tostring(deployTime))
 end
+-- Time of day: the deployment time is 0 = now (each game keeps its own clock!), 1 = 06:00, 2 = 18:00
+-- (TppClock.DEPLOY_TIME). So the host also publishes its clock when its mission starts, and the partner copies it.
+function e.DynamitePublishClock()
+	local ok, clock = pcall(function()
+		return vars.clock
+	end)
+	if ok and clock then
+		Dynamite.SetLobbyData("dyn_clock", tostring(vars.missionCode) .. "," .. tostring(clock))
+	end
+end
+function e.DynamiteApplyHostClock()
+	if mvars.dyn_clockApplied or e.IsHelicopterSpace(vars.missionCode) or not TppMain.IsCoop(vars.missionCode) then
+		return
+	end
+	local v = Dynamite.GetLobbyData("dyn_clock")
+	local mission, clock = string.match(v or "", "^(%d+),([%d%.]+)$")
+	if not mission or tonumber(mission) ~= vars.missionCode then
+		return
+	end
+	mvars.dyn_clockApplied = true
+	local before = vars.clock
+	vars.clock = tonumber(clock)
+	Dynamite.Log("lobby: clock " .. tostring(before) .. " -> host's " .. tostring(clock))
+end
 -- partner, from OnEndMissionPreparation (the ACC passes the deployment time picked in the loadout screen)
 function e.DynamiteDeployTime(deployTime)
 	local ok, isClient = pcall(Dynamite.IsLobbyClient)
@@ -3559,14 +3587,16 @@ function e.DynamitePrepUpdate(now, hostMission)
 		e.dyn_prepReadySince = nil
 		return
 	end
-	local _, connected = Dynamite.GetSessionState()
-	if connected then
+	-- the session exists as soon as CreateClientSession succeeds; the handshake ("connection established") can
+	-- take several seconds more, and loading the mission meanwhile syncs fine (tests 2026-11-30 / 12-01)
+	local created, connected = Dynamite.GetSessionState()
+	if created or connected then
 		e.dyn_prepReadySince = nil
 		e.dyn_prepConnectedAt = e.dyn_prepConnectedAt or now
 		if deploy and now - e.dyn_prepConnectedAt >= e.DYN_PREP_CONFIRM_DELAY then
 			e.dyn_prepConnectedAt = nil
 			mvars.heliSpace_selectedDeployTime = deploy
-			Dynamite.Log("lobby: connected in the loadout screen, confirming with the host's deployment time " .. tostring(deploy))
+			Dynamite.Log("lobby: session up in the loadout screen, confirming with the host's deployment time " .. tostring(deploy))
 			e.dyn_inPrep = false
 			TppSequence.SetNextSequence("Seq_Game_MissionPreparationEnd")
 		end
@@ -3589,6 +3619,42 @@ function e.DynamitePrepUpdate(now, hostMission)
 		TppUI.FadeOut(TppUI.FADE_SPEED.FADE_HIGHESTSPEED, "OnMissionPreparationAbort")
 		e.dyn_prepRetryAnnounce = true
 	end
+end
+-- Research for "one Pequod": where are both players and our helicopter during helicopter rides? Logged once a
+-- second while connected: from the mission start until DYN_RIDE_LOG_AFTER_LANDING s after we step out of the
+-- insertion helicopter, and again from boarding the Pequod until the mission ends. Player indices as the game
+-- uses them (host 0, partner 1).
+e.DYN_RIDE_LOG = true
+e.DYN_RIDE_LOG_AFTER_LANDING = 30
+function e.DynamiteFormatPos(ok, v)
+	if not ok or v == nil then
+		return "?"
+	end
+	local okF, txt = pcall(function()
+		return string.format("%.1f %.1f %.1f", v:GetX(), v:GetY(), v:GetZ())
+	end)
+	return okF and txt or tostring(v)
+end
+function e.DynamiteRideLogUpdate()
+	if not e.DYN_RIDE_LOG or not TppMain.IsCoop(vars.missionCode) then
+		return
+	end
+	if Dynamite.GetMemberCount() < 2 then
+		return
+	end
+	local now = Time.GetRawElapsedTimeSinceStartUp()
+	if mvars.dyn_rideLogUntil and now > mvars.dyn_rideLogUntil then
+		return
+	end
+	if now - (mvars.dyn_rideLogLast or 0) < 1 then
+		return
+	end
+	mvars.dyn_rideLogLast = now
+	local ok0, p0 = pcall(Dynamite.GetPlayerPosition, 0)
+	local ok1, p1 = pcall(Dynamite.GetPlayerPosition, 1)
+	local okH, ph = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "GetPosition" })
+	Dynamite.Log("ride: player0 " .. e.DynamiteFormatPos(ok0, p0) .. " | player1 " .. e.DynamiteFormatPos(ok1, p1)
+		.. " | our heli " .. e.DynamiteFormatPos(okH, ph))
 end
 -- called every frame from e.Update()
 function e.DynamiteExfilUpdate()

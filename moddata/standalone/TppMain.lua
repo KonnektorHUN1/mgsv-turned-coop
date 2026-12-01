@@ -172,6 +172,7 @@ function e.OnAllocate(n)
 		if TppMission.IsHelicopterSpace(vars.missionCode) then
 			pcall(Dynamite.SetLobbyData, "dyn_select", "")
 			pcall(Dynamite.SetLobbyData, "dyn_deploy", "")
+			pcall(Dynamite.SetLobbyData, "dyn_clock", "")
 		end
 	end
 	TppMission.dyn_hostReadyAt = nil
@@ -655,6 +656,7 @@ function e.OnMissionGameStart(n)
 	-- Steam invite: tell a client in our lobby that it can connect, once the mission is really running
 	if e.IsCoop(vars.missionCode) and Dynamite.IsHost() then
 		TppMission.DynamiteHostReadySoon()
+		TppMission.DynamitePublishClock()
 	end
 	TppClock.Start()
 	if not gvars.ini_isTitleMode then
