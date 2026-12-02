@@ -3187,6 +3187,7 @@ end
 -- host's Pequod has started its approach, the host sends that approach route and both games warp their Pequod to
 -- its first point at the same moment. Both logs note how long the flight took after that start.
 e.DYN_HELI_SYNC_DELAY = 2 -- s after the host's approach started: the partner's mirrored call must be under way
+e.DYN_HELI_FORCE_OFF_DELAY = 1 -- s after the warp before the forced route is switched off again
 function e.DynamiteHeliScheduleSyncStart()
 	if not mvars.dyn_heliCallActive or not e.DynamiteHeliCoopActive() then
 		return
@@ -3210,18 +3211,33 @@ function e.DynamiteHeliWarpToRouteStart(route, who)
 	local ok, err = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "SetForceRoute", route = route, point = 0, warp = true })
 	mvars.dyn_heliSyncedAt = Time.GetRawElapsedTimeSinceStartUp()
 	Dynamite.Log("heli sync: " .. who .. " warped our Pequod to the start of route " .. tostring(route) .. " (ok=" .. tostring(ok) .. " " .. tostring(err or "") .. ")")
-	-- test 2026-12-02: after the warp both Pequods flew the route at the same speed but passed over the landing
-	-- zone and flew away. Order the landing again from the route start; marked as mirrored, so it costs no GMP
-	-- and is not sent to the partner or synced again.
+	-- tests 2026-12-02: after the warp both Pequods flew the route at the same speed but passed over the landing
+	-- zone and flew away, also when the landing order was given again right away: the forced route overrides it.
+	-- So a moment after the warp the forced route is switched off (SetForceRoute{enabled=false}, as mission
+	-- s10020 does) and then the landing is ordered again, see DynamiteHeliSyncUpdate.
 	if okL and type(lz) == "number" and lz ~= 0 and lz ~= e.DYN_EMPTY_LZ then
-		mvars.dyn_heliMirrorLz = lz
-		local okC = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "CallToLandingZoneAtName", name = lz })
-		Dynamite.Log("heli sync: landing order to lz " .. tostring(lz) .. " given again (ok=" .. tostring(okC) .. ")")
+		mvars.dyn_heliRelandLz = lz
+		mvars.dyn_heliRelandAt = mvars.dyn_heliSyncedAt + e.DYN_HELI_FORCE_OFF_DELAY
 	else
 		Dynamite.Log("heli sync: no landing zone known before the warp (" .. tostring(lz) .. "), the Pequod may not land")
 	end
 end
+-- a moment after the warp: end the forced route and order the landing again (marked as mirrored: no GMP, no
+-- resend to the partner, no new sync)
+function e.DynamiteHeliReland(now)
+	if not mvars.dyn_heliRelandAt or now < mvars.dyn_heliRelandAt then
+		return
+	end
+	local lz = mvars.dyn_heliRelandLz
+	mvars.dyn_heliRelandAt = nil
+	mvars.dyn_heliRelandLz = nil
+	local okF = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "SetForceRoute", enabled = false })
+	mvars.dyn_heliMirrorLz = lz
+	local okC = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "CallToLandingZoneAtName", name = lz })
+	Dynamite.Log("heli sync: forced route off (ok=" .. tostring(okF) .. "), landing order to lz " .. tostring(lz) .. " given again (ok=" .. tostring(okC) .. ")")
+end
 function e.DynamiteHeliSyncUpdate(now)
+	e.DynamiteHeliReland(now)
 	-- host: start both flights together
 	if mvars.dyn_heliSyncAt and now >= mvars.dyn_heliSyncAt then
 		mvars.dyn_heliSyncAt = nil
