@@ -3205,9 +3205,21 @@ function e.DynamiteHeliScheduleSyncStart()
 	Dynamite.Log("heli sync: approach route " .. tostring(route) .. ", synced start in " .. tostring(e.DYN_HELI_SYNC_DELAY) .. " s")
 end
 function e.DynamiteHeliWarpToRouteStart(route, who)
+	-- the landing zone this flight goes to (the forced route replaces that order, so it is given again below)
+	local okL, lz = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "GetCurrentLandingZoneName" })
 	local ok, err = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "SetForceRoute", route = route, point = 0, warp = true })
 	mvars.dyn_heliSyncedAt = Time.GetRawElapsedTimeSinceStartUp()
 	Dynamite.Log("heli sync: " .. who .. " warped our Pequod to the start of route " .. tostring(route) .. " (ok=" .. tostring(ok) .. " " .. tostring(err or "") .. ")")
+	-- test 2026-12-02: after the warp both Pequods flew the route at the same speed but passed over the landing
+	-- zone and flew away. Order the landing again from the route start; marked as mirrored, so it costs no GMP
+	-- and is not sent to the partner or synced again.
+	if okL and type(lz) == "number" and lz ~= 0 and lz ~= e.DYN_EMPTY_LZ then
+		mvars.dyn_heliMirrorLz = lz
+		local okC = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "CallToLandingZoneAtName", name = lz })
+		Dynamite.Log("heli sync: landing order to lz " .. tostring(lz) .. " given again (ok=" .. tostring(okC) .. ")")
+	else
+		Dynamite.Log("heli sync: no landing zone known before the warp (" .. tostring(lz) .. "), the Pequod may not land")
+	end
 end
 function e.DynamiteHeliSyncUpdate(now)
 	-- host: start both flights together
