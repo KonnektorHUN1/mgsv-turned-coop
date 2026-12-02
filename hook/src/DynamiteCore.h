@@ -59,11 +59,17 @@ namespace Dynamite {
         uint32_t GetPartnerHeliCallLz() const;
         void SetPartnerBoarded(bool v);
         bool GetPartnerBoarded() const;
+        // shared support helicopter: host's "warp to the start of this route now" (sequence number + route)
+        void SetPartnerHeliRoute(uint32_t seq, uint32_t route);
+        uint32_t GetPartnerHeliRouteSeq() const;
+        uint32_t GetPartnerHeliRoute() const;
 
       private:
         std::atomic<uint32_t> partnerHeliCallSeq{0};
         std::atomic<uint32_t> partnerHeliCallLz{0};
         std::atomic<bool> partnerBoarded{false};
+        std::atomic<uint32_t> partnerHeliRouteSeq{0};
+        std::atomic<uint32_t> partnerHeliRoute{0};
         std::atomic<int32_t> partnerExfilKind{0};
         std::atomic<bool> partnerCanClear{false};
         bool sessionCreated = false;

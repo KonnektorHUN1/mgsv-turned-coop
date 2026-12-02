@@ -492,6 +492,8 @@ namespace Dynamite {
         partnerHeliCallSeq = 0;
         partnerHeliCallLz = 0;
         partnerBoarded = false;
+        partnerHeliRouteSeq = 0;
+        partnerHeliRoute = 0;
     }
 
     void DynamiteCore::SetPartnerHeliCall(const uint32_t seq, const uint32_t lz) {
@@ -506,6 +508,15 @@ namespace Dynamite {
     void DynamiteCore::SetPartnerBoarded(const bool v) { partnerBoarded = v; }
 
     bool DynamiteCore::GetPartnerBoarded() const { return partnerBoarded; }
+
+    void DynamiteCore::SetPartnerHeliRoute(const uint32_t seq, const uint32_t route) {
+        partnerHeliRoute = route;
+        partnerHeliRouteSeq = seq;
+    }
+
+    uint32_t DynamiteCore::GetPartnerHeliRouteSeq() const { return partnerHeliRouteSeq; }
+
+    uint32_t DynamiteCore::GetPartnerHeliRoute() const { return partnerHeliRoute; }
 
     void DynamiteCore::SetPartnerExfilKind(const int32_t kind) { partnerExfilKind = kind; }
 

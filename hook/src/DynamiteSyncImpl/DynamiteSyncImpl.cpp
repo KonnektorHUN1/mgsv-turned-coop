@@ -299,6 +299,9 @@ namespace Dynamite {
         case 2:
             g_hook->dynamiteCore.SetPartnerBoarded(true);
             break;
+        case 3: // host: warp your heli to the start of this route now (the lz field carries the route)
+            g_hook->dynamiteCore.SetPartnerHeliRoute(m->seq(), m->lz());
+            break;
         default:
             break;
         }

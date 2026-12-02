@@ -365,6 +365,7 @@ namespace Dynamite {
         g_hook->dynamiteCore.SetPartnerCanClear(false);
         g_hook->dynamiteCore.SetPartnerHeliCall(0, 0);
         g_hook->dynamiteCore.SetPartnerBoarded(false);
+        g_hook->dynamiteCore.SetPartnerHeliRoute(0, 0);
         return 0;
     }
 
@@ -377,6 +378,13 @@ namespace Dynamite {
     }
 
     // partner's last heli call: returns sequence number (0 = none yet) and landing zone
+    // seq, route of the host's last "warp to the start of this route" (shared Pequod flight)
+    int l_GetPartnerHeliRoute(lua_State *L) {
+        lua_pushnumber(L, g_hook->dynamiteCore.GetPartnerHeliRouteSeq());
+        lua_pushnumber(L, g_hook->dynamiteCore.GetPartnerHeliRoute());
+        return 2;
+    }
+
     int l_GetPartnerHeliCall(lua_State *L) {
         lua_pushnumber(L, g_hook->dynamiteCore.GetPartnerHeliCallSeq());
         lua_pushnumber(L, g_hook->dynamiteCore.GetPartnerHeliCallLz());
@@ -604,6 +612,7 @@ namespace Dynamite {
             {"GetPartnerCanClear", l_GetPartnerCanClear},
             {"SendHeliEvent", l_SendHeliEvent},
             {"GetPartnerHeliCall", l_GetPartnerHeliCall},
+            {"GetPartnerHeliRoute", l_GetPartnerHeliRoute},
             {"GetPartnerBoarded", l_GetPartnerBoarded},
             {"LobbyUpdate", l_LobbyUpdate},
             {"GetSessionState", l_GetSessionState},

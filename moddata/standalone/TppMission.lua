@@ -2071,9 +2071,16 @@ function e.Messages()
 					e.DynamiteHeliLog("StartedMoveToLandingZone")
 					-- a call while the heli is still flying (not in standby) only sends this message
 					e.DynamiteHeliReportCall("StartedMoveToLandingZone")
+					e.DynamiteHeliScheduleSyncStart()
 				end,
 			},
-			{ msg = "LandedAtLandingZone", func = function() e.DynamiteHeliLog("LandedAtLandingZone") end },
+			{
+				msg = "LandedAtLandingZone",
+				func = function()
+					e.DynamiteHeliLog("LandedAtLandingZone")
+					e.DynamiteHeliSyncLanded()
+				end,
+			},
 			{ msg = "ArrivedAtLandingZoneWaitPoint", func = function() e.DynamiteHeliLog("ArrivedAtLandingZoneWaitPoint") end },
 			{
 				msg = "LostControl",
@@ -3169,9 +3176,61 @@ function e.DynamiteHeliReportCall(source)
 		return false
 	end
 	mvars.dyn_heliCallPending = nil
+	mvars.dyn_heliCallActive = true
 	Dynamite.Log("heli coop: called to lz " .. tostring(lz) .. " (" .. source .. "), telling partner")
 	Dynamite.SendHeliEvent(1, lz)
 	return false
+end
+-- Shared Pequod flight: each game flies its own Pequod from wherever it waited, at its own speed, so they arrived
+-- at different times. The Pequod can be warped onto a route point (SetForceRoute{route, point, warp=true}; solo
+-- test 2026-12-01: it jumped back to the start of its approach route and flew on). So for a player call, once the
+-- host's Pequod has started its approach, the host sends that approach route and both games warp their Pequod to
+-- its first point at the same moment. Both logs note how long the flight took after that start.
+e.DYN_HELI_SYNC_DELAY = 2 -- s after the host's approach started: the partner's mirrored call must be under way
+function e.DynamiteHeliScheduleSyncStart()
+	if not mvars.dyn_heliCallActive or not e.DynamiteHeliCoopActive() then
+		return
+	end
+	mvars.dyn_heliCallActive = false
+	if not Dynamite.IsHost() then
+		return -- the host decides the route
+	end
+	local ok, route = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "GetUsingRoute" })
+	if not ok or type(route) ~= "number" or route == 0 or route == e.DYN_EMPTY_LZ then
+		Dynamite.Log("heli sync: no approach route known (" .. tostring(route) .. "), not syncing this flight")
+		return
+	end
+	mvars.dyn_heliSyncRoute = route
+	mvars.dyn_heliSyncAt = Time.GetRawElapsedTimeSinceStartUp() + e.DYN_HELI_SYNC_DELAY
+	Dynamite.Log("heli sync: approach route " .. tostring(route) .. ", synced start in " .. tostring(e.DYN_HELI_SYNC_DELAY) .. " s")
+end
+function e.DynamiteHeliWarpToRouteStart(route, who)
+	local ok, err = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "SetForceRoute", route = route, point = 0, warp = true })
+	mvars.dyn_heliSyncedAt = Time.GetRawElapsedTimeSinceStartUp()
+	Dynamite.Log("heli sync: " .. who .. " warped our Pequod to the start of route " .. tostring(route) .. " (ok=" .. tostring(ok) .. " " .. tostring(err or "") .. ")")
+end
+function e.DynamiteHeliSyncUpdate(now)
+	-- host: start both flights together
+	if mvars.dyn_heliSyncAt and now >= mvars.dyn_heliSyncAt then
+		mvars.dyn_heliSyncAt = nil
+		local route = mvars.dyn_heliSyncRoute
+		Dynamite.SendHeliEvent(3, route)
+		e.DynamiteHeliWarpToRouteStart(route, "host")
+	end
+	-- partner: follow the host's start
+	local seq, route = Dynamite.GetPartnerHeliRoute()
+	if seq > 0 and seq ~= (mvars.dyn_heliRouteSeq or 0) then
+		mvars.dyn_heliRouteSeq = seq
+		mvars.dyn_heliCallActive = false
+		e.DynamiteHeliWarpToRouteStart(route, "host's start")
+	end
+end
+-- LandedAtLandingZone: how long did the flight take after the synced start?
+function e.DynamiteHeliSyncLanded()
+	if mvars.dyn_heliSyncedAt then
+		Dynamite.Log(string.format("heli sync: landed %.1f s after the synced start", Time.GetRawElapsedTimeSinceStartUp() - mvars.dyn_heliSyncedAt))
+		mvars.dyn_heliSyncedAt = nil
+	end
 end
 -- from the Player RideHelicopter message (local player boarded)
 function e.DynamiteOnRideHeli()
@@ -3192,6 +3251,7 @@ end
 -- every frame (co-op missions), from DynamiteExfilUpdate
 function e.DynamiteHeliUpdate(resendDue)
 	local now = Time.GetRawElapsedTimeSinceStartUp()
+	e.DynamiteHeliSyncUpdate(now)
 	if mvars.dyn_heliCallPending then
 		if now - mvars.dyn_heliCallPending > 10 then
 			mvars.dyn_heliCallPending = nil
@@ -3209,6 +3269,7 @@ function e.DynamiteHeliUpdate(resendDue)
 			Dynamite.Log("heli coop: partner called heli to lz " .. tostring(lz) .. ", ours already goes there")
 		else
 			mvars.dyn_heliMirrorLz = lz
+			mvars.dyn_heliCallActive = true
 			local okC = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "CallToLandingZoneAtName", name = lz })
 			Dynamite.Log("heli coop: partner called heli to lz " .. tostring(lz) .. ", calling ours there (ok=" .. tostring(okC) .. ")")
 		end
@@ -3659,51 +3720,6 @@ function e.DynamiteRideLogUpdate()
 	local okH, ph = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "GetPosition" })
 	Dynamite.Log("ride: player0 " .. e.DynamiteFormatPos(ok0, p0) .. " | player1 " .. e.DynamiteFormatPos(ok1, p1)
 		.. " | our heli " .. e.DynamiteFormatPos(okH, ph))
-end
--- Loading sync: the partner loads more slowly than the host (2026-12-01: started 6 s later, landed 46 s later).
--- At the end of mission initialisation (TppMain.OnInitialize, which runs as a coroutine during the loading
--- screen) every co-op player marks "loaded <mission>" in its own lobby member data; the host then waits there
--- until the partner has done the same, so both leave the loading screen and fly in together. No wait without a
--- connected partner; DYN_LOAD_SYNC_TIMEOUT s at most.
-e.DYN_LOAD_SYNC = true
-e.DYN_LOAD_SYNC_TIMEOUT = 90
-function e.DynamiteLoadingSync()
-	if not e.DYN_LOAD_SYNC or e.IsHelicopterSpace(vars.missionCode) or not TppMain.IsCoop(vars.missionCode) then
-		return
-	end
-	local code = tostring(vars.missionCode)
-	pcall(Dynamite.SetLobbyMemberData, "dyn_loaded", code)
-	if not Dynamite.IsHost() then
-		return
-	end
-	-- wait if the partner is connected or is following us into this mission (its connection may still be
-	-- coming up: at the end of our initialisation it often is not established yet)
-	local okP, hasPartner = pcall(Dynamite.HasLobbyPartner)
-	local following = okP and hasPartner and Dynamite.GetPartnerMemberData("dyn_follow") == code
-	if not okP or not hasPartner or (Dynamite.GetMemberCount() < 2 and not following) then
-		Dynamite.Log("loading sync: partner not connected and not following, not waiting")
-		return
-	end
-	-- Time.GetRawElapsedTimeSinceStartUp stands still during loading (test 2026-12-01: "0.0 s" after a 14.8 s
-	-- wait), so the timeout uses the hook's wall clock
-	local start = Dynamite.GetRealTime()
-	Dynamite.Log("loading sync: waiting on the loading screen for the partner")
-	while true do
-		local elapsed = Dynamite.GetRealTime() - start
-		if Dynamite.GetPartnerMemberData("dyn_loaded") == code then
-			Dynamite.Log(string.format("loading sync: partner loaded after %.1f s, starting", elapsed))
-			return
-		end
-		if not Dynamite.HasLobbyPartner() or Dynamite.GetPartnerMemberData("dyn_follow") ~= code then
-			Dynamite.Log(string.format("loading sync: partner left or stopped following after %.1f s, starting", elapsed))
-			return
-		end
-		if elapsed > e.DYN_LOAD_SYNC_TIMEOUT then
-			Dynamite.Log(string.format("loading sync: timeout after %.1f s, starting without the partner", elapsed))
-			return
-		end
-		coroutine.yield()
-	end
 end
 -- called every frame from e.Update()
 function e.DynamiteExfilUpdate()
