@@ -3363,7 +3363,7 @@ e.DYN_LOBBY_MESSAGES = {
 	[7] = "dynamite_lobby_pick_friend",
 }
 e.DYN_LOBBY_RETRY = 3 -- s between automatic connection attempts of the client
-e.DYN_LOBBY_HANDSHAKE_TIMEOUT = 40 -- s a started connection may take before the client resets it and tries again
+e.DYN_LOBBY_HANDSHAKE_TIMEOUT = 60 -- s a started connection may take before the client resets it and tries again
 e.DYN_HOST_READY_DELAY = 15 -- s after the host's mission game start before clients are told to connect (on foot)
 e.DYN_HOST_READY_FALLBACK = 120 -- s, helicopter insertion: if LandingFromHeli never comes
 -- Early accept (experiment): right after creating the co-op session the host tells the game to accept members
@@ -3700,7 +3700,14 @@ function e.DynamitePrepUpdate(now, hostMission)
 		e.dyn_prepReadySince = nil
 		return
 	end
-	-- host is ready but we can't connect from here: back out to the ACC, connect there, the loadout reopens
+	-- host is ready but we can't connect from here: back out to the ACC, connect there, the loadout reopens.
+	-- Only if no session exists at all: backing out while a session is still connecting broke the connection and
+	-- the host froze on its loading screen (test 2026-12-03 19:05).
+	local created = Dynamite.GetSessionState()
+	if created then
+		e.dyn_prepReadySince = nil
+		return
+	end
 	e.dyn_prepReadySince = e.dyn_prepReadySince or now
 	if now - e.dyn_prepReadySince > e.DYN_PREP_CONNECT_GIVEUP then
 		e.dyn_prepReadySince = nil
@@ -3736,9 +3743,7 @@ function e.DynamiteRideLogUpdate()
 		return
 	end
 	local now = Time.GetRawElapsedTimeSinceStartUp()
-	if mvars.dyn_rideLogUntil and now > mvars.dyn_rideLogUntil then
-		return
-	end
+	-- research build: no time window, the partner may board before we do
 	if now - (mvars.dyn_rideLogLast or 0) < 1 then
 		return
 	end
@@ -3748,6 +3753,11 @@ function e.DynamiteRideLogUpdate()
 	local okH, ph = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "GetPosition" })
 	Dynamite.Log("ride: player0 " .. e.DynamiteFormatPos(ok0, p0) .. " | player1 " .. e.DynamiteFormatPos(ok1, p1)
 		.. " | our heli " .. e.DynamiteFormatPos(okH, ph))
+	-- research (one Pequod, step 2): what changes in each player's info block when that player boards / leaves a
+	-- heli (both indices map to the same TppPlayer2 object, so the per-player info table is used instead)
+	for i = 0, 1 do
+		pcall(Dynamite.DiffPlayerInfo, i, "pinfo" .. i)
+	end
 end
 -- Loading sync: the partner loads more slowly than the host (2026-12-01: started 6 s later, landed 46 s later).
 -- At the end of mission initialisation (TppMain.OnInitialize, which runs as a coroutine during the loading
@@ -3794,6 +3804,53 @@ function e.DynamiteLoadingSync()
 		coroutine.yield()
 	end
 end
+-- Research, one Pequod (write experiment, off unless toggled with the test key): the partner's per-player info
+-- entry says "in helicopter" (+0xc4 bit 0x20) but never names a vehicle (+0xb4 high word stays 0xffff), unlike
+-- ours (our Pequod's id while inside). Modes: 1 = write our Pequod's id into the partner's vehicle field while it
+-- is in a heli (seat it in ours?), 2 = clear the partner's "in helicopter" bit (make it visible?).
+e.dyn_seatMode = 0
+e.DYN_SEAT_MODE_NAMES = { [0] = "off", [1] = "seat partner in our Pequod", [2] = "partner flag off (visible?)" }
+function e.DynamiteSeatToggle()
+	e.dyn_seatMode = (e.dyn_seatMode + 1) % 3
+	e.dyn_seatLogged = nil
+	local name = e.DYN_SEAT_MODE_NAMES[e.dyn_seatMode]
+	Dynamite.Log("seat experiment: mode " .. tostring(e.dyn_seatMode) .. " (" .. name .. ")")
+	pcall(TppUiCommand.AnnounceLogView, "Seat test: " .. name)
+end
+function e.DynamiteBitSet(value, bit)
+	return math.floor(value / bit) % 2 == 1
+end
+function e.DynamiteSeatUpdate()
+	if e.dyn_seatMode == 0 then
+		return
+	end
+	local p = Dynamite.IsHost() and 1 or 0
+	local c4 = Dynamite.GetPlayerInfoDword(p, 0xc4)
+	if not c4 or not e.DynamiteBitSet(c4, 0x20) then
+		return
+	end
+	if e.dyn_seatMode == 1 then
+		local okH, heliId = pcall(GameObject.GetGameObjectIdByIndex, "TppHeli2", 0)
+		if not okH or type(heliId) ~= "number" then
+			heliId = 7168
+		end
+		local b4 = Dynamite.GetPlayerInfoDword(p, 0xb4) or 0
+		local want = heliId * 65536 + (b4 % 65536)
+		if b4 ~= want then
+			Dynamite.SetPlayerInfoDword(p, 0xb4, want)
+			if not e.dyn_seatLogged then
+				e.dyn_seatLogged = true
+				Dynamite.Log(string.format("seat experiment: partner vehicle field %08x -> %08x (our Pequod %d)", b4, want, heliId))
+			end
+		end
+	elseif e.dyn_seatMode == 2 then
+		Dynamite.SetPlayerInfoDword(p, 0xc4, c4 - 0x20)
+		if not e.dyn_seatLogged then
+			e.dyn_seatLogged = true
+			Dynamite.Log(string.format("seat experiment: partner flags %08x -> %08x", c4, c4 - 0x20))
+		end
+	end
+end
 -- called every frame from e.Update()
 function e.DynamiteExfilUpdate()
 	if not TppMain.IsCoop(vars.missionCode) then
@@ -3831,6 +3888,7 @@ function e.DynamiteExfilUpdate()
 		end
 	end
 	e.DynamiteHeliUpdate(resendDue)
+	e.DynamiteSeatUpdate()
 	if resendDue then
 		mvars.dyn_lastResend = now
 	end

@@ -73,6 +73,10 @@ namespace Dynamite {
         {"FindGameObjectWithID", 0x140bf3fc0}, // protected-stub
         {"Soldier2ImplGetInterface", 0x141351780}, // manual
         {"PlayerInfoServiceGetPositionAtIndex", 0x141e02dd0}, // matcher
+        // returns the per-player info block (0xe0 bytes, position at +0x10) for a player index; research
+        {"PlayerInfoGetAtIndex", 0x14053ca40}, // manual (called by PlayerInfoServiceGetPositionAtIndex)
+        // the per-player info table it indexes: 2 banks x 16 players x 0xe0 bytes; research
+        {"PlayerInfoTable", 0x142bd3ff0}, // manual (lea in PlayerInfoGetAtIndex)
         {"FoxNtSessionGetMainSession", 0x140313780}, // exact
         {"GetSessionMemberCount", 0x140313860}, // matcher
         {"CloseSession", 0x140a1a710}, // matcher

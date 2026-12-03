@@ -9,6 +9,10 @@
 
 #include <chrono>
 #include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+#include "windows.h"
 
 namespace Dynamite {
     // TppMain.lua, called automatically on mission start
@@ -467,6 +471,146 @@ namespace Dynamite {
         return 1;
     }
 
+    // --- research: what changes in a player object when its player boards / leaves a helicopter? ---
+    // Read-only. Snapshots three memory regions of a game object (the object, *(obj+0x40), *(*(obj+0x40)+0x10), the
+    // same chain the mod uses for soldiers) and logs the dwords that changed since the previous snapshot.
+    namespace {
+        bool Readable(const void *p, size_t n) {
+            MEMORY_BASIC_INFORMATION mbi{};
+            if (p == nullptr || VirtualQuery(p, &mbi, sizeof(mbi)) == 0) {
+                return false;
+            }
+            if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) {
+                return false;
+            }
+            const auto end = (const char *)mbi.BaseAddress + mbi.RegionSize;
+            return (const char *)p + n <= end;
+        }
+
+        void *ReadPtr(const void *p, size_t offset) {
+            const auto at = (const char *)p + offset;
+            if (!Readable(at, sizeof(void *))) {
+                return nullptr;
+            }
+            return *(void *const *)at;
+        }
+
+        std::map<std::string, std::vector<uint32_t>> g_snapshots;
+
+        void DiffRegion(const std::string &key, const void *p, size_t size) {
+            if (!Readable(p, size)) {
+                spdlog::info("godiff {}: {} not readable", key, p);
+                return;
+            }
+            std::vector<uint32_t> now(size / 4);
+            std::memcpy(now.data(), p, size);
+            auto &prev = g_snapshots[key];
+            if (prev.size() != now.size()) {
+                prev = now;
+                spdlog::info("godiff {}: baseline at {}", key, p);
+                return;
+            }
+            std::string out;
+            int count = 0;
+            for (size_t i = 0; i < now.size(); i++) {
+                if (now[i] != prev[i]) {
+                    if (count < 48) {
+                        out += fmt::format(" +{:x}:{:x}>{:x}", i * 4, prev[i], now[i]);
+                    }
+                    count++;
+                }
+            }
+            prev = now;
+            if (count > 0) {
+                spdlog::info("godiff {}: {} changed{}", key, count, out);
+            }
+        }
+    } // namespace
+
+    // Dynamite.DiffGameObject(gameObjectId, label)
+    int l_DiffGameObject(lua_State *L) {
+        const auto id = (uint16_t)luaL_checkinteger(L, 1);
+        const std::string label = luaL_checkstring(L, 2);
+        void *go = FindGameObjectWithID(id);
+        if (go == nullptr) {
+            spdlog::info("godiff {}: no object for id {}", label, id);
+            return 0;
+        }
+        DiffRegion(label + ".obj", go, 0x200);
+        void *sub = ReadPtr(go, 0x40);
+        if (sub != nullptr) {
+            DiffRegion(label + ".sub", sub, 0x200);
+            void *impl = ReadPtr(sub, 0x10);
+            if (impl != nullptr) {
+                DiffRegion(label + ".impl", impl, 0x400);
+            }
+        }
+        return 0;
+    }
+
+    // Dynamite.DiffPlayerInfo(index, label): the game's per-player info block (0xe0 bytes, the one
+    // PlayerInfoService reads positions from); logs the dwords that changed since the last call for this label
+    int l_DiffPlayerInfo(lua_State *L) {
+        const auto index = (uint32_t)luaL_checkinteger(L, 1);
+        const std::string label = luaL_checkstring(L, 2);
+        const auto it = addressSet.find("PlayerInfoGetAtIndex");
+        if (it == addressSet.end() || it->second == 0 || index >= 16) {
+            return 0;
+        }
+        const auto info = ((void *(*)(uint32_t))it->second)(index);
+        DiffRegion(label, info, 0xe0);
+        return 0;
+    }
+
+    // --- research: one Pequod, write experiment. Per-player info table: 2 banks x 16 players x 0xe0 bytes.
+    // Found 2026-12-03: +0xc4 bit 0x20 = "in helicopter", +0xb4 high word = vehicle game object id (0xffff none).
+    namespace {
+        constexpr size_t kPlayerInfoSize = 0xe0;
+        constexpr size_t kPlayerInfoBank = 16 * kPlayerInfoSize;
+
+        // the player's entry in the bank the game uses now, and in the other bank
+        bool PlayerInfoEntries(uint32_t index, char **current, char **other) {
+            const auto fn = addressSet.find("PlayerInfoGetAtIndex");
+            const auto table = addressSet.find("PlayerInfoTable");
+            if (fn == addressSet.end() || fn->second == 0 || table == addressSet.end() || table->second == 0 || index >= 16) {
+                return false;
+            }
+            *current = (char *)((void *(*)(uint32_t))fn->second)(index);
+            const auto base = (char *)table->second;
+            const bool inBank1 = (size_t)(*current - base) >= kPlayerInfoBank;
+            *other = inBank1 ? *current - kPlayerInfoBank : *current + kPlayerInfoBank;
+            return Readable(*current, kPlayerInfoSize) && Readable(*other, kPlayerInfoSize);
+        }
+    } // namespace
+
+    // Dynamite.GetPlayerInfoDword(index, offset) -> value (nil if not readable)
+    int l_GetPlayerInfoDword(lua_State *L) {
+        const auto index = (uint32_t)luaL_checkinteger(L, 1);
+        const auto offset = (size_t)luaL_checkinteger(L, 2);
+        char *cur = nullptr, *other = nullptr;
+        if (offset + 4 > kPlayerInfoSize || !PlayerInfoEntries(index, &cur, &other)) {
+            return 0;
+        }
+        lua_pushnumber(L, (double)*(uint32_t *)(cur + offset));
+        return 1;
+    }
+
+    // Dynamite.SetPlayerInfoDword(index, offset, value): writes both banks (the game alternates between them)
+    int l_SetPlayerInfoDword(lua_State *L) {
+        const auto index = (uint32_t)luaL_checkinteger(L, 1);
+        const auto offset = (size_t)luaL_checkinteger(L, 2);
+        const auto value = (uint32_t)(uint64_t)luaL_checknumber(L, 3);
+        char *cur = nullptr, *other = nullptr;
+        if (offset + 4 > kPlayerInfoSize || !PlayerInfoEntries(index, &cur, &other)) {
+            lua_pushboolean(L, false);
+            return 1;
+        }
+        *(uint32_t *)(cur + offset) = value;
+        *(uint32_t *)(other + offset) = value;
+        lua_pushboolean(L, true);
+        return 1;
+    }
+
     // Dynamite.HasLobbyPartner(): is someone else in our lobby (or are we in someone's)?
     int l_HasLobbyPartner(lua_State *L) {
         lua_pushboolean(L, SteamLobby::GetPartnerSteamID() != 0);
@@ -622,6 +766,10 @@ namespace Dynamite {
             {"GetPartnerMemberData", l_GetPartnerMemberData},
             {"HasLobbyPartner", l_HasLobbyPartner},
             {"GetRealTime", l_GetRealTime},
+            {"DiffGameObject", l_DiffGameObject},
+            {"DiffPlayerInfo", l_DiffPlayerInfo},
+            {"GetPlayerInfoDword", l_GetPlayerInfoDword},
+            {"SetPlayerInfoDword", l_SetPlayerInfoDword},
             {"OpenInviteDialog", l_OpenInviteDialog},
             {"IsLobbyClient", l_IsLobbyClient},
             {"SetLobbyReady", l_SetLobbyReady},
