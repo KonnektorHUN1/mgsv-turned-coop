@@ -77,6 +77,10 @@ namespace Dynamite {
         {"PlayerInfoGetAtIndex", 0x14053ca40}, // manual (called by PlayerInfoServiceGetPositionAtIndex)
         // the per-player info table it indexes: 2 banks x 16 players x 0xe0 bytes; research
         {"PlayerInfoTable", 0x142bd3ff0}, // manual (lea in PlayerInfoGetAtIndex)
+        // the player's helicopter action (per-player state machine); research, see HeliAction.cpp
+        {"HeliActionSetState", 0x14121d740}, // manual
+        {"HeliActionCheckRide", 0x14121ea30}, // manual (vtable 0x1423caca0 slot 0 thunk)
+        {"HeliActionUpdate", 0x14121d490}, // manual (per-player update, phase 2 of vtable slot 3)
         {"FoxNtSessionGetMainSession", 0x140313780}, // exact
         {"GetSessionMemberCount", 0x140313860}, // matcher
         {"CloseSession", 0x140a1a710}, // matcher

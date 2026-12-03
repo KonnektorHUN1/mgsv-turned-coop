@@ -86,6 +86,7 @@ add_library(${PROJECT_NAME} SHARED
         src/dynamitePatches.cpp
         src/DynamiteCore.cpp
         src/SteamLobby.cpp
+        src/HeliAction.cpp
         src/dynamite.cpp
         src/DynamiteLua.cpp
         src/DynamiteHook.cpp

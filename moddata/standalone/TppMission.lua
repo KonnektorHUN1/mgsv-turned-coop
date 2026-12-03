@@ -3266,6 +3266,13 @@ function e.DynamiteOnRideHeli()
 	if not e.DynamiteHeliCoopActive() then
 		return
 	end
+	-- the message also comes when the partner's puppet climbs into our Pequod (seat assist): only our own boarding
+	-- (our heli action in state 1 go to the heli / 2 climbing in) counts
+	local myState = e.DynamiteLocalHeliState()
+	if myState ~= nil and myState ~= 1 and myState ~= 2 then
+		Dynamite.Log("heli coop: RideHelicopter while our heli action is in state " .. tostring(myState) .. ", that was the partner's puppet, ignored")
+		return
+	end
 	Dynamite.SendHeliEvent(2, 0)
 	if Dynamite.GetPartnerBoarded() or Dynamite.GetPartnerExfilKind() > 0 then
 		Dynamite.Log("heli coop: boarded, partner already aboard or out, heli may leave")
@@ -3804,52 +3811,41 @@ function e.DynamiteLoadingSync()
 		coroutine.yield()
 	end
 end
--- Research, one Pequod (write experiment, off unless toggled with the test key): the partner's per-player info
--- entry says "in helicopter" (+0xc4 bit 0x20) but never names a vehicle (+0xb4 high word stays 0xffff), unlike
--- ours (our Pequod's id while inside). Modes: 1 = write our Pequod's id into the partner's vehicle field while it
--- is in a heli (seat it in ours?), 2 = clear the partner's "in helicopter" bit (make it visible?).
-e.dyn_seatMode = 0
-e.DYN_SEAT_MODE_NAMES = { [0] = "off", [1] = "seat partner in our Pequod", [2] = "partner flag off (visible?)" }
+-- One Pequod: the game's helicopter action is a per-player state machine (1 = go to the heli, 2 = RideHelicopter,
+-- 3 = seated, 5 = changing side ...). The partner's synced record starts state 1 for its puppet on our side, but the
+-- steps that get a seat (event 0) and move on (event 5) only run for the local player, so the puppet would stay next
+-- to the heli. The hook runs them for the partner (HeliAction.cpp, "seat assist"), on by default in co-op; the test
+-- key (V + DOWN on the host's test copy) switches it off and on.
+e.dyn_seatMode = 1
 function e.DynamiteSeatToggle()
-	e.dyn_seatMode = (e.dyn_seatMode + 1) % 3
-	e.dyn_seatLogged = nil
-	local name = e.DYN_SEAT_MODE_NAMES[e.dyn_seatMode]
-	Dynamite.Log("seat experiment: mode " .. tostring(e.dyn_seatMode) .. " (" .. name .. ")")
-	pcall(TppUiCommand.AnnounceLogView, "Seat test: " .. name)
+	e.dyn_seatMode = e.dyn_seatMode == 0 and 1 or 0
+	local name = e.dyn_seatMode == 1 and "on" or "off"
+	Dynamite.Log("seat assist: " .. name)
+	pcall(TppUiCommand.AnnounceLogView, "Partner seat assist: " .. name)
 end
-function e.DynamiteBitSet(value, bit)
-	return math.floor(value / bit) % 2 == 1
+-- our own heli action state (nil if unknown)
+function e.DynamiteLocalHeliState()
+	if not Dynamite.HeliActionInfo then
+		return nil
+	end
+	local partner = Dynamite.IsHost() and 1 or 0
+	local _, _, _, _, localIndex = Dynamite.HeliActionInfo(partner)
+	if localIndex == nil or localIndex < 0 then
+		return nil
+	end
+	return (Dynamite.HeliActionInfo(localIndex))
 end
 function e.DynamiteSeatUpdate()
-	if e.dyn_seatMode == 0 then
+	if not Dynamite.HeliActionSetAssist then
 		return
 	end
-	local p = Dynamite.IsHost() and 1 or 0
-	local c4 = Dynamite.GetPlayerInfoDword(p, 0xc4)
-	if not c4 or not e.DynamiteBitSet(c4, 0x20) then
+	local partner = Dynamite.IsHost() and 1 or 0
+	if e.dyn_seatApplied == e.dyn_seatMode and e.dyn_seatAppliedIndex == partner then
 		return
 	end
-	if e.dyn_seatMode == 1 then
-		local okH, heliId = pcall(GameObject.GetGameObjectIdByIndex, "TppHeli2", 0)
-		if not okH or type(heliId) ~= "number" then
-			heliId = 7168
-		end
-		local b4 = Dynamite.GetPlayerInfoDword(p, 0xb4) or 0
-		local want = heliId * 65536 + (b4 % 65536)
-		if b4 ~= want then
-			Dynamite.SetPlayerInfoDword(p, 0xb4, want)
-			if not e.dyn_seatLogged then
-				e.dyn_seatLogged = true
-				Dynamite.Log(string.format("seat experiment: partner vehicle field %08x -> %08x (our Pequod %d)", b4, want, heliId))
-			end
-		end
-	elseif e.dyn_seatMode == 2 then
-		Dynamite.SetPlayerInfoDword(p, 0xc4, c4 - 0x20)
-		if not e.dyn_seatLogged then
-			e.dyn_seatLogged = true
-			Dynamite.Log(string.format("seat experiment: partner flags %08x -> %08x", c4, c4 - 0x20))
-		end
-	end
+	e.dyn_seatApplied = e.dyn_seatMode
+	e.dyn_seatAppliedIndex = partner
+	Dynamite.HeliActionSetAssist(partner, e.dyn_seatMode)
 end
 -- called every frame from e.Update()
 function e.DynamiteExfilUpdate()

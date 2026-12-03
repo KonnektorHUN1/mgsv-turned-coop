@@ -1,4 +1,5 @@
 #include "DynamiteHook.h"
+#include "HeliAction.h"
 #include "HookMacros.h"
 #include "Messagebox.h"
 #include "dynamite.h"
@@ -230,6 +231,8 @@ namespace Dynamite {
         spdlog::info("{}", __PRETTY_FUNCTION__);
 
         CreateDebugHooks();
+
+        HeliAction::CreateHooks();
 
         CREATE_HOOK(luaL_openlibs)
         ENABLEHOOK(luaL_openlibs)

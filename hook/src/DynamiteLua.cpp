@@ -6,6 +6,7 @@
 #include "memtag.h"
 #include "spdlog/spdlog.h"
 #include "SteamLobby.h"
+#include "HeliAction.h"
 
 #include <chrono>
 #include <cstring>
@@ -611,6 +612,39 @@ namespace Dynamite {
         return 1;
     }
 
+    // Dynamite.HeliActionInfo(index) -> state, requested, heli id, flags, local player index, seat ready, has seat
+    // (nil if unknown)
+    int l_HeliActionInfo(lua_State *L) {
+        const auto index = (uint32_t)luaL_checkinteger(L, 1);
+        HeliAction::Info info{};
+        if (!HeliAction::GetInfo(index, &info)) {
+            return 0;
+        }
+        lua_pushinteger(L, info.state);
+        lua_pushinteger(L, info.requested);
+        lua_pushinteger(L, info.vehicle);
+        lua_pushnumber(L, (double)info.flags);
+        lua_pushinteger(L, HeliAction::LocalIndex());
+        lua_pushinteger(L, info.seatReady);
+        lua_pushboolean(L, info.hasSeat);
+        return 7;
+    }
+
+    // Dynamite.HeliActionRequest(index, state, heliId) -> ok
+    int l_HeliActionRequest(lua_State *L) {
+        const auto index = (uint32_t)luaL_checkinteger(L, 1);
+        const auto state = (uint8_t)luaL_checkinteger(L, 2);
+        const auto heli = (uint16_t)luaL_checkinteger(L, 3);
+        lua_pushboolean(L, HeliAction::Request(index, state, heli));
+        return 1;
+    }
+
+    // Dynamite.HeliActionSetAssist(index, mode): see HeliAction::SetAssist
+    int l_HeliActionSetAssist(lua_State *L) {
+        HeliAction::SetAssist((int)luaL_checkinteger(L, 1), (int)luaL_checkinteger(L, 2));
+        return 0;
+    }
+
     // Dynamite.HasLobbyPartner(): is someone else in our lobby (or are we in someone's)?
     int l_HasLobbyPartner(lua_State *L) {
         lua_pushboolean(L, SteamLobby::GetPartnerSteamID() != 0);
@@ -766,6 +800,9 @@ namespace Dynamite {
             {"GetPartnerMemberData", l_GetPartnerMemberData},
             {"HasLobbyPartner", l_HasLobbyPartner},
             {"GetRealTime", l_GetRealTime},
+            {"HeliActionInfo", l_HeliActionInfo},
+            {"HeliActionRequest", l_HeliActionRequest},
+            {"HeliActionSetAssist", l_HeliActionSetAssist},
             {"DiffGameObject", l_DiffGameObject},
             {"DiffPlayerInfo", l_DiffPlayerInfo},
             {"GetPlayerInfoDword", l_GetPlayerInfoDword},
