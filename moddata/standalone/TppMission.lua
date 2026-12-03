@@ -3274,6 +3274,12 @@ function e.DynamiteOnRideHeli()
 		return
 	end
 	Dynamite.SendHeliEvent(2, 0)
+	mvars.dyn_heliLocalBoarded = true
+	if mvars.dyn_heliHeldForUs then
+		mvars.dyn_heliHeldForUs = false
+		pcall(GameObject.SendCommand, e.DYN_HELI, { id = "EnablePullOut" })
+		Dynamite.Log("heli coop: boarded, our Pequod was waiting for us with the partner aboard, releasing it")
+	end
 	if Dynamite.GetPartnerBoarded() or Dynamite.GetPartnerExfilKind() > 0 then
 		Dynamite.Log("heli coop: boarded, partner already aboard or out, heli may leave")
 		return
@@ -3283,10 +3289,30 @@ function e.DynamiteOnRideHeli()
 	Dynamite.Log("heli coop: boarded, holding heli on the ground for partner")
 	TppUiCommand.AnnounceLogViewLangId("dynamite_exfil_waiting_for_partner")
 end
+-- The partner's character sits in OUR Pequod too (seat assist). The heli takes off once someone sits in it, so
+-- without a hold it would leave with us still on the ground (and our game would abort the mission). Once the partner
+-- says it boarded and we haven't, hold ours until we board (DynamiteOnRideHeli) or the partner is gone.
+function e.DynamiteHeliHoldForUs()
+	if mvars.dyn_heliHeldForUs then
+		if Dynamite.GetMemberCount() < 2 then
+			mvars.dyn_heliHeldForUs = false
+			pcall(GameObject.SendCommand, e.DYN_HELI, { id = "EnablePullOut" })
+			Dynamite.Log("heli coop: partner gone, our Pequod no longer waits for us")
+		end
+		return
+	end
+	if mvars.dyn_heliLocalBoarded or not Dynamite.GetPartnerBoarded() or Dynamite.GetMemberCount() < 2 then
+		return
+	end
+	mvars.dyn_heliHeldForUs = true
+	local ok = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "DisablePullOut" })
+	Dynamite.Log("heli coop: partner boarded, holding our Pequod until we board too (ok=" .. tostring(ok) .. ")")
+end
 -- every frame (co-op missions), from DynamiteExfilUpdate
 function e.DynamiteHeliUpdate(resendDue)
 	local now = Time.GetRawElapsedTimeSinceStartUp()
 	e.DynamiteHeliSyncUpdate(now)
+	e.DynamiteHeliHoldForUs()
 	if mvars.dyn_heliCallPending then
 		if now - mvars.dyn_heliCallPending > 10 then
 			mvars.dyn_heliCallPending = nil
