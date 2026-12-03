@@ -3143,6 +3143,7 @@ end
 e.DYN_HELI = { type = "TppHeli2", index = 0 }
 e.DYN_EMPTY_LZ = 3205930904 -- GetCurrentLandingZoneName when there is none (hash of "")
 e.DYN_HELI_RELEASE_DELAY = 3.5 -- s from boarding to lift-off, measured in the 2026-11-30 test (about 4 s)
+e.DYN_HELI_CALL_SAME_LZ_WAIT = 3 -- s a call keeps polling while the landing zone is still the one from before
 function e.DynamiteHeliCoopActive()
 	return TppMain.IsCoop(vars.missionCode) and Dynamite.GetMemberCount() >= 2
 end
@@ -3154,7 +3155,10 @@ function e.DynamiteOnHeliCallRequested()
 		return
 	end
 	mvars.dyn_heliCallPending = Time.GetRawElapsedTimeSinceStartUp()
-	Dynamite.Log("heli coop: local heli call requested")
+	-- re-targeting a Pequod that is already flying: its current landing zone still says the old one for a moment
+	local ok, lz = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "GetCurrentLandingZoneName" })
+	mvars.dyn_heliCallFromLz = ok and lz or nil
+	Dynamite.Log("heli coop: local heli call requested (current lz " .. tostring(mvars.dyn_heliCallFromLz) .. ")")
 end
 -- Reports a local heli call to the partner once its landing zone is known. Returns true when the current call
 -- was mirrored from the partner (then nothing is sent back). Calls the game makes by itself are not reported.
@@ -3174,6 +3178,10 @@ function e.DynamiteHeliReportCall(source)
 	end
 	if not mvars.dyn_heliCallPending then
 		return false
+	end
+	if source == "poll" and lz == mvars.dyn_heliCallFromLz
+		and Time.GetRawElapsedTimeSinceStartUp() - mvars.dyn_heliCallPending < e.DYN_HELI_CALL_SAME_LZ_WAIT then
+		return false -- still the landing zone from before the call: wait for the new one
 	end
 	mvars.dyn_heliCallPending = nil
 	mvars.dyn_heliCallActive = true
@@ -3294,10 +3302,10 @@ end
 -- says it boarded and we haven't, hold ours until we board (DynamiteOnRideHeli) or the partner is gone.
 function e.DynamiteHeliHoldForUs()
 	if mvars.dyn_heliHeldForUs then
-		if Dynamite.GetMemberCount() < 2 then
+		if Dynamite.GetMemberCount() < 2 or not Dynamite.GetPartnerBoarded() then
 			mvars.dyn_heliHeldForUs = false
 			pcall(GameObject.SendCommand, e.DYN_HELI, { id = "EnablePullOut" })
-			Dynamite.Log("heli coop: partner gone, our Pequod no longer waits for us")
+			Dynamite.Log("heli coop: partner gone or got off, our Pequod no longer waits for us")
 		end
 		return
 	end
@@ -3308,10 +3316,26 @@ function e.DynamiteHeliHoldForUs()
 	local ok = pcall(GameObject.SendCommand, e.DYN_HELI, { id = "DisablePullOut" })
 	Dynamite.Log("heli coop: partner boarded, holding our Pequod until we board too (ok=" .. tostring(ok) .. ")")
 end
+-- We boarded and then got off again (our heli action went through 13 = LandingFromHeli): tell the partner (heli
+-- event 4), so its game stops counting us as aboard, and stop holding our Pequod for it.
+function e.DynamiteHeliGotOff()
+	if not mvars.dyn_heliLocalBoarded or e.DynamiteLocalHeliState() ~= 13 then
+		return
+	end
+	mvars.dyn_heliLocalBoarded = false
+	Dynamite.SendHeliEvent(4, 0)
+	if mvars.dyn_heliHeld then
+		mvars.dyn_heliHeld = false
+		mvars.dyn_heliReleaseAt = nil
+		pcall(GameObject.SendCommand, e.DYN_HELI, { id = "EnablePullOut" })
+	end
+	Dynamite.Log("heli coop: got off our Pequod again, told the partner")
+end
 -- every frame (co-op missions), from DynamiteExfilUpdate
 function e.DynamiteHeliUpdate(resendDue)
 	local now = Time.GetRawElapsedTimeSinceStartUp()
 	e.DynamiteHeliSyncUpdate(now)
+	e.DynamiteHeliGotOff()
 	e.DynamiteHeliHoldForUs()
 	if mvars.dyn_heliCallPending then
 		if now - mvars.dyn_heliCallPending > 10 then
@@ -3344,6 +3368,11 @@ function e.DynamiteHeliUpdate(resendDue)
 			mvars.dyn_heliHeld = false
 			mvars.dyn_heliReleaseAt = nil
 			Dynamite.Log("heli coop: partner out / gone, releasing heli")
+		elseif not Dynamite.GetPartnerBoarded() then
+			if mvars.dyn_heliReleaseAt then
+				mvars.dyn_heliReleaseAt = nil
+				Dynamite.Log("heli coop: partner got off again, keeping our Pequod on the ground")
+			end
 		elseif Dynamite.GetPartnerBoarded() then
 			-- the partner just boarded: their heli takes a few seconds to lift off, so wait as long before ours goes
 			if not mvars.dyn_heliReleaseAt then

@@ -92,6 +92,48 @@ namespace Dynamite {
                 return Readable(slot, kSlotSize) ? slot : nullptr;
             }
 
+            // The boarding states lock the controls with a named switch ("RideHeli", 0xd6c2691a) on the player
+            // context's +0xb0 object: on = vfuncs 0xb0/0xc0/0xd0, off = 0xb8/0xc8/0xd8 (state 2 enter turns it on,
+            // state 3 enter off again, so it is a switch, not a counter). That object belongs to OUR controls, so
+            // when the partner's character boards in our game, we can't move until it sits. Switch it off again
+            // after the partner's steps, as long as we aren't boarding or riding ourselves.
+            constexpr uint32_t kRideHeliLock = 0xd6c2691a;
+            uint8_t g_unlockLoggedState = 0xff;
+
+            bool LocalInHeliAction() {
+                const int local = LocalIndex();
+                if (local < 0) {
+                    return true; // unknown: don't touch the controls
+                }
+                char *slot = Slot(ObjectFor((uint32_t)local), (uint32_t)local);
+                if (slot == nullptr) {
+                    return true;
+                }
+                const uint8_t state = *(uint8_t *)(slot + 0x10);
+                return state != 0 && state != 16;
+            }
+
+            void UnlockOurControls(char *object, uint32_t partnerIndex, uint8_t partnerState) {
+                if (LocalInHeliAction()) {
+                    return;
+                }
+                char *context = Context(object);
+                char *lock = nullptr;
+                void **vtable = nullptr;
+                if (context == nullptr || !Read(context, 0xb0, &lock) || lock == nullptr || !Read(lock, 0, &vtable) ||
+                    vtable == nullptr || !Readable(vtable + 0xb8 / 8, 3 * 2 * sizeof(void *))) {
+                    return;
+                }
+                using UnlockFunc = uint64_t(void *self, uint32_t name);
+                ((UnlockFunc *)vtable[0xb8 / 8])(lock, kRideHeliLock);
+                ((UnlockFunc *)vtable[0xc8 / 8])(lock, kRideHeliLock);
+                ((UnlockFunc *)vtable[0xd8 / 8])(lock, kRideHeliLock);
+                if (partnerState != g_unlockLoggedState) {
+                    g_unlockLoggedState = partnerState;
+                    spdlog::info("heliaction: partner {} in state {}, our controls unlocked", partnerIndex, partnerState);
+                }
+            }
+
             uint64_t SetStateHook(char *slot, char *object, uint32_t index, uint32_t state) {
                 Remember(object, index);
                 // state 5 (move to the heli's other side) comes from OUR controller, also for the partner's seat:
@@ -111,7 +153,12 @@ namespace Dynamite {
                 Read(slot, 0x60, &vehicle);
                 spdlog::info("heliaction: player {} state {} -> {} (heli {:#x}, local {})", index, old, state, vehicle,
                     LocalIndex());
-                return SetStateOrig(slot, object, index, state);
+                const auto result = SetStateOrig(slot, object, index, state);
+                if (g_assistMode.load() != 0 && (int)index == g_assistIndex.load() && (int)index != LocalIndex() &&
+                    state != 0 && state != 16) {
+                    UnlockOurControls(object, index, (uint8_t)state);
+                }
+                return result;
             }
 
             uint64_t CheckRideHook(char *object, uint32_t index) {
@@ -175,6 +222,13 @@ namespace Dynamite {
             uint64_t UpdateHook(char *object, uint32_t index) {
                 const auto result = UpdateOrig(object, index);
                 Remember(object, index);
+                if (g_assistMode.load() != 0 && (int)index == g_assistIndex.load() && (int)index != LocalIndex()) {
+                    char *partnerSlot = Slot(object, index);
+                    const uint8_t partnerState = partnerSlot != nullptr ? *(uint8_t *)(partnerSlot + 0x10) : 0;
+                    if (partnerState != 0 && partnerState != 16) {
+                        UnlockOurControls(object, index, partnerState);
+                    }
+                }
                 static bool seen[kMaxIndex];
                 if (index < kMaxIndex && !seen[index]) {
                     seen[index] = true;
