@@ -590,3 +590,38 @@ body.horror #clips, body.booting #clips { display: none; }
 .wifi .w3 { animation: wifi 2.4s .5s infinite; }
 @keyframes wifi { 0%, 55%, 100% { opacity: 1; } 70% { opacity: .2; } }
 @media (max-width: 640px) { .field-count { width: 100%; } }
+
+/* ---------- HQ tab: crew cards and the contact window ---------- */
+.crew { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.crew-card {
+  position: relative; display: grid; gap: 4px; width: 100%; text-align: left;
+  padding: 16px 18px 14px; border: 1px solid var(--holo-dim); border-left: 3px solid var(--holo);
+  background: linear-gradient(160deg, rgba(127, 232, 214, .08), transparent 60%);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  transition: background .2s, border-color .2s, transform .2s;
+}
+.crew-card:hover, .crew-card:focus-visible { background: rgba(127, 232, 214, .14); border-color: var(--holo); transform: translateY(-2px); }
+.crew-rank { font-size: 10.5px; letter-spacing: .25em; color: var(--amber); }
+.crew-name { font-family: var(--head); font-size: 26px; letter-spacing: .06em; color: var(--holo-hi); text-shadow: var(--glow); }
+.crew-cta { font-size: 11px; letter-spacing: .2em; color: var(--muted); }
+.crew-card:hover .crew-cta { color: var(--holo); }
+
+.contact-win {
+  width: min(440px, 100%); border: 1px solid var(--holo);
+  background: linear-gradient(180deg, rgba(10, 34, 32, .96), rgba(4, 14, 14, .98));
+  box-shadow: 0 0 0 1px rgba(127, 232, 214, .12) inset, 0 0 40px rgba(127, 232, 214, .18), 0 30px 80px rgba(0, 0, 0, .7);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  animation: unfold .45s cubic-bezier(.2, .9, .2, 1) both;
+}
+.contact-bar { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px 7px 18px;
+  background: var(--holo); color: var(--bg); font: 600 12px var(--head); letter-spacing: .25em; }
+.contact-bar .warn-x { color: var(--bg); }
+.contact-body { padding: 20px 24px 22px; }
+.ct-role { margin: 0; font-size: 11px; letter-spacing: .25em; color: var(--amber); }
+.contact-body h2 { margin: 2px 0 16px; font-size: 28px; letter-spacing: .08em; text-transform: none; text-shadow: var(--glow); }
+.ct-discord { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 14px;
+  border: 1px solid var(--holo-dim); background: rgba(127, 232, 214, .05); }
+.ct-discord span { font-size: 10.5px; letter-spacing: .25em; color: var(--muted); }
+.ct-discord b { flex: 1; font-size: 17px; letter-spacing: .04em; user-select: all; }
+.btn.ct-copy { padding: 6px 12px; font-size: 11px; }
+.contact-body p:last-child { margin: 0; font-size: 13.5px; }

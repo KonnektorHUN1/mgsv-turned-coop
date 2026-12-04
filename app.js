@@ -668,6 +668,57 @@
     e.stopImmediatePropagation(); // no tab switching behind the window
   }, true);
 
+  /* ---------------- HQ: contact window ---------------- */
+  const contact = $("#contact");
+  const ctCopy = $("#ct-copy");
+  let ctReturn = null;
+  function openContact(card) {
+    initAudio();
+    ctReturn = card;
+    $("#ct-role").textContent = card.dataset.role.toUpperCase();
+    $("#ct-name").textContent = card.dataset.name;
+    $("#ct-discord").textContent = card.dataset.discord;
+    ctCopy.textContent = "COPY";
+    contact.hidden = false;
+    body.classList.add("modal-open");
+    blip(1320, 0.06, "square", 0.02);
+    ctCopy.focus();
+  }
+  function closeContact() {
+    if (contact.hidden) return;
+    contact.hidden = true;
+    body.classList.remove("modal-open");
+    if (ctReturn) ctReturn.focus({ preventScroll: true });
+  }
+  $$(".crew-card").forEach((c) => c.addEventListener("click", () => openContact(c)));
+  $("#ct-close").addEventListener("click", closeContact);
+  contact.addEventListener("click", (e) => { if (e.target === contact) closeContact(); });
+  ctCopy.addEventListener("click", async () => {
+    const name = $("#ct-discord").textContent;
+    let ok = false;
+    try { await navigator.clipboard.writeText(name); ok = true; } catch {
+      // older browsers / no permission: select the name so the visitor can copy it
+      const range = document.createRange();
+      range.selectNodeContents($("#ct-discord"));
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    ctCopy.textContent = ok ? "COPIED" : "SELECTED";
+    blip(ok ? 1760 : 880, 0.05, "triangle", 0.02);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (contact.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); closeContact(); return; }
+    if (e.key === "Tab") {
+      const f = $$("button", contact);
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    e.stopImmediatePropagation();
+  }, true);
+
   if (RELEASE_URL) {
     dl.classList.add("live");
     dl.querySelector(".dl-soon").hidden = true;

@@ -7,7 +7,7 @@
 <meta name="description" content="Unofficial two-player co-op mod for Metal Gear Solid V: The Phantom Pain that runs on the current Steam version.">
 <meta name="theme-color" content="#05090a">
 <link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9.5v13L16 30 3 22.5v-13Z' fill='%2305090a' stroke='%237fe8d6' stroke-width='2'/%3E%3Cpath d='M10 12l6 4-6 4M22 12l-6 4 6 4' fill='none' stroke='%23ffb547' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=0.1.0-alpha.8">
+<link rel="stylesheet" href="style.css?v=0.1.0-alpha.9">
 </head>
 <body class="booting">
 
@@ -87,6 +87,7 @@
     <button role="tab" id="tab-status" aria-controls="p-status" aria-selected="false" tabindex="-1">SYNC STATUS</button>
     <button role="tab" id="tab-intel" aria-controls="p-intel" aria-selected="false" tabindex="-1">INTEL</button>
     <button role="tab" id="tab-download" aria-controls="p-download" aria-selected="false" tabindex="-1">DOWNLOAD</button>
+    <button role="tab" id="tab-hq" aria-controls="p-hq" aria-selected="false" tabindex="-1">HQ</button>
     <span class="bumper" aria-hidden="true">E</span>
   </nav>
 
@@ -350,6 +351,29 @@
       <p class="small">License: GPL-3.0 with the Commons Clause (free to use, share and change, not to sell). Source code of this build: <a href="https://github.com/KonnektorHUN1/mgsv-turned-coop/tree/mod-source" target="_blank" rel="noopener">mod-source branch</a>.</p>
       <p class="small disclaimer">Unofficial fan project. Not affiliated with or endorsed by Konami. Metal Gear Solid V: The Phantom Pain is a trademark of its owner. You need your own legitimate copy of the game.</p>
     </section>
+
+    <!-- HQ -->
+    <section class="panel" role="tabpanel" id="p-hq" aria-labelledby="tab-hq" hidden>
+      <p class="eyebrow">COMMAND // PERSONNEL</p>
+      <h2>HQ</h2>
+      <p class="small">The team behind the mod. Select a name for contact details.</p>
+      <ul class="crew">
+        <li>
+          <button type="button" class="crew-card" data-name="KonnektorHUN" data-role="Lead Developer" data-discord="konnektorhun">
+            <span class="crew-rank">LEAD DEVELOPER</span>
+            <b class="crew-name">KonnektorHUN</b>
+            <span class="crew-cta">CONTACT ▸</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="crew-card" data-name="Burek" data-role="Lead Tester" data-discord="jrk025">
+            <span class="crew-rank">LEAD TESTER</span>
+            <b class="crew-name">Burek</b>
+            <span class="crew-cta">CONTACT ▸</span>
+          </button>
+        </li>
+      </ul>
+    </section>
   </div>
 
   <footer class="ticker" aria-hidden="true">
@@ -363,6 +387,23 @@
     <input type="range" id="bgm-vol" min="0" max="100" step="1" value="10">
   </div>
 </main>
+
+<!-- iDroid contact window, shown when a name on the HQ tab is clicked -->
+<div id="contact" class="warn-overlay" hidden>
+  <div class="contact-win" role="dialog" aria-modal="true" aria-labelledby="ct-name" aria-describedby="ct-text">
+    <header class="contact-bar"><span>iDROID // CONTACT</span><button type="button" class="warn-x" id="ct-close" aria-label="Close">✕</button></header>
+    <div class="contact-body">
+      <p class="ct-role" id="ct-role"></p>
+      <h2 id="ct-name"></h2>
+      <div class="ct-discord">
+        <span>DISCORD</span>
+        <b id="ct-discord"></b>
+        <button type="button" class="btn ct-copy" id="ct-copy">COPY</button>
+      </div>
+      <p id="ct-text">Want to report a bug, a desync or anything else? Send a <b>DM on Discord</b>.</p>
+    </div>
+  </div>
+</div>
 
 <!-- iDroid warning window, shown when the download button is clicked -->
 <div id="warn" class="warn-overlay" hidden>
@@ -386,6 +427,6 @@
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=0.1.0-alpha.8"></script>
+<script src="app.js?v=0.1.0-alpha.9"></script>
 </body>
 </html>

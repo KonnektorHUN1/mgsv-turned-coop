@@ -49,7 +49,7 @@ Then open http://localhost:8765. Opening `index.html` directly also works in a n
 
 - Any key or the power button starts the intro; Esc or "Skip intro" jumps past it.
 - The intro plays once per browser tab; "Reboot" plays it again.
-- Q / E or 1–6 switch tabs. "SND" turns all sound on or off.
+- Q / E or 1–7 switch tabs. "SND" turns all sound on or off.
 - Background music: `assets/bgm1.mp3` and `assets/bgm2.mp3` (list in `BGM` at the top of the music part of `app.js`).
   It starts quietly with a random song once the device UI opens and crossfades into the next one near the end.
   The slider in the bottom-right corner sets its volume (remembered in the browser).
