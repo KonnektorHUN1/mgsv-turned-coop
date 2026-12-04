@@ -524,3 +524,17 @@ kbd { border-color: var(--holo-dim); border-bottom-width: 2px; }
 #bgm-vol:focus-visible { outline: 1px solid var(--amber); outline-offset: 2px; }
 @media (max-width: 640px) { .bgm label { display: none; } #bgm-vol { width: 64px; } }
 .opt { display: inline-block; font-size: 10px; letter-spacing: .2em; padding: 0 6px; margin-right: 4px; border: 1px solid rgba(127, 167, 160, .5); color: var(--muted); vertical-align: 1px; }
+
+/* ---------- background clips (GIFs behind the device, tinted to the background) ---------- */
+#clips { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.clip {
+  position: absolute; display: block; object-fit: cover;
+  opacity: 0; transition: opacity var(--fout, 1.3s) ease-in-out;
+  /* teal monochrome like the grid background */
+  filter: grayscale(1) sepia(1) hue-rotate(128deg) saturate(1.5) brightness(.85) contrast(1.15);
+  mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at center, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at center, #000 55%, transparent 100%);
+}
+.clip.on { opacity: .26; transition-duration: var(--fin, .9s); }
+body.horror #clips, body.booting #clips { display: none; }

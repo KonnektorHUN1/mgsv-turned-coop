@@ -49,3 +49,6 @@ Then open http://localhost:8765. Opening `index.html` directly also works in a n
 - Background music: `assets/bgm1.mp3` and `assets/bgm2.mp3` (list in `BGM` at the top of the music part of `app.js`).
   It starts quietly with a random song once the device UI opens and crossfades into the next one near the end.
   The slider in the bottom-right corner sets its volume (remembered in the browser).
+- Background clips: the animated GIFs in `assets/bg/` (list in `BG_CLIPS` in `app.js`, with each file's loop length
+  in ms and its size). They appear at random places behind the device, tinted teal, at most two at a time, and fade
+  out as a loop ends. Off for reduced-motion and data-saver visitors.

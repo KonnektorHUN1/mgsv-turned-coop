@@ -153,6 +153,107 @@
     applyBgmVolume();
   });
 
+  /* ---------------- background clips (animated GIFs behind the device) ---------------- */
+  // Once the device UI is open, clips appear one by one at random places behind it, tinted to the
+  // background's teal, fade in, play whole loops, and fade out as a loop ends.
+  // ms = length of one loop (summed frame delays; measured from the files).
+  const BG_CLIPS = [
+    { src: "assets/bg/bg1.gif", ms: 2200, w: 500, h: 244 },
+    { src: "assets/bg/bg2.gif", ms: 3900, w: 480, h: 254 },
+    { src: "assets/bg/bg3.gif", ms: 3310, w: 480, h: 263 },
+    { src: "assets/bg/bg4.gif", ms: 2170, w: 188, h: 200 },
+    { src: "assets/bg/bg5.gif", ms: 2600, w: 498, h: 249 },
+    { src: "assets/bg/bg6.webp", ms: 2800, w: 540, h: 540 },
+    { src: "assets/bg/bg7.gif", ms: 5000, w: 220, h: 123 },
+    { src: "assets/bg/bg8.gif", ms: 6460, w: 480, h: 221 },
+    { src: "assets/bg/bg9.gif", ms: 1400, w: 400, h: 225 },
+    { src: "assets/bg/bg10.gif", ms: 2280, w: 540, h: 248 },
+    { src: "assets/bg/bg11.gif", ms: 2300, w: 220, h: 113 },
+  ];
+  const CLIP_FADE_IN = 900;     // ms
+  const CLIP_FADE_OUT = 1300;   // ms
+  const CLIP_MIN_SHOW = 6000;   // shown at least this long (whole loops), then faded out at a loop end
+  const CLIP_MAX = 2;           // at most this many on screen at once
+  const CLIP_GAP = [1500, 4500]; // ms between one clip appearing and the next
+  const clipLayer = $("#clips");
+  const clipBlobs = new Map();  // src -> Blob, so a replay restarts at frame 1 without downloading again
+  const clipsOn = [];           // rectangles of clips on screen
+  let clipBag = [];
+  let clipsStarted = false;
+  let clipTimer = 0;
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  function nextClip() {
+    if (!clipBag.length) {
+      clipBag = BG_CLIPS.slice().sort(() => Math.random() - 0.5); // every clip once, then reshuffle
+      if (clipsOn.some((c) => c.clip === clipBag[0])) clipBag.push(clipBag.shift());
+    }
+    return clipBag.shift();
+  }
+  function placeClip(w, h) {
+    // random spot that doesn't overlap a clip already showing (a few tries)
+    const vw = innerWidth, vh = innerHeight;
+    for (let i = 0; i < 12; i++) {
+      const r = { x: rand(-w * 0.15, vw - w * 0.85), y: rand(-h * 0.15, vh - h * 0.85), w, h };
+      if (!clipsOn.some((o) => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h)) return r;
+    }
+    return null;
+  }
+  async function clipUrl(clip) {
+    let blob = clipBlobs.get(clip.src);
+    if (!blob) {
+      const res = await fetch(clip.src);
+      if (!res.ok) throw new Error(res.status);
+      blob = await res.blob();
+      clipBlobs.set(clip.src, blob);
+    }
+    return URL.createObjectURL(blob); // a fresh URL = the animation starts from its first frame
+  }
+  async function showClip() {
+    const clip = nextClip();
+    const scale = Math.min(rand(0.75, 1.15), (innerWidth * 0.42) / clip.w, (innerHeight * 0.45) / clip.h);
+    const w = Math.round(clip.w * scale), h = Math.round(clip.h * scale);
+    const spot = placeClip(w, h);
+    if (!spot) return;
+    const entry = { ...spot, clip };
+    clipsOn.push(entry);
+    let url = "";
+    const img = new Image();
+    try {
+      url = await clipUrl(clip);
+      img.src = url;
+      await img.decode();
+    } catch {
+      clipsOn.splice(clipsOn.indexOf(entry), 1);
+      if (url) URL.revokeObjectURL(url);
+      return;
+    }
+    img.className = "clip";
+    img.alt = "";
+    img.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${w}px;height:${h}px;--fin:${CLIP_FADE_IN}ms;--fout:${CLIP_FADE_OUT}ms`;
+    clipLayer.appendChild(img);
+    requestAnimationFrame(() => img.classList.add("on"));
+    // whole loops: the fade-out finishes as the last loop ends
+    const loops = Math.max(1, Math.ceil((CLIP_MIN_SHOW + CLIP_FADE_OUT) / clip.ms));
+    const total = loops * clip.ms;
+    setTimeout(() => img.classList.remove("on"), Math.max(CLIP_FADE_IN, total - CLIP_FADE_OUT));
+    setTimeout(() => {
+      img.remove();
+      URL.revokeObjectURL(url);
+      clipsOn.splice(clipsOn.indexOf(entry), 1);
+    }, total + 100);
+  }
+  function clipLoop() {
+    clipTimer = setTimeout(clipLoop, rand(CLIP_GAP[0], CLIP_GAP[1]));
+    if (document.hidden || clipsOn.length >= CLIP_MAX) return;
+    showClip();
+  }
+  function startBgClips() {
+    if (clipsStarted || reduceMotion || navigator.connection?.saveData) return;
+    clipsStarted = true;
+    clipTimer = setTimeout(clipLoop, 1200);
+  }
+
   /* ---------------- boot sequence ---------------- */
   const LINES = [
     { t: "CO-OP LINK // FIELD TERMINAL  v0.17", cls: "big" },
@@ -430,6 +531,7 @@
     if (stopHorror) stopHorror();
     if (introAudio) introAudio.pause();
     startBgm();
+    startBgClips();
     body.classList.remove("booting");
     body.classList.add("ready");
     sessionStorage.setItem("dm-booted", "1");
