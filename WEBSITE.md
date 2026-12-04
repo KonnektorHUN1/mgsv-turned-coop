@@ -30,6 +30,10 @@ const RELEASE_PAGE = "https://github.com/KonnektorHUN1/mgsv-turned-coop/releases
 After changing `style.css` or `app.js`, raise the `?v=` number on their links in `index.html`. GitHub Pages lets
 browsers keep the old files for 10 minutes, and a new page with an old style or script looks broken.
 
+The "Operators in the field" counter next to the Download button adds up the download counts of every `.zip`
+in this repository's GitHub releases (GitHub API, kept in the browser for 10 minutes). GitHub updates the counts
+with a short delay.
+
 With `RELEASE_URL` empty, the Download button says "Coming Soon" again. Also update the build number on the Sync
 Status page and the version text on the Download page.
 

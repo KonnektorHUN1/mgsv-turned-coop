@@ -690,6 +690,55 @@
     dl.addEventListener("mouseenter", () => blip(700, 0.04, "triangle", 0.02));
   }
 
+  /* ---------------- download counter ("operators in the field") ---------------- */
+  // Sum of the download counts of every .zip in this repository's GitHub releases. GitHub's public API
+  // allows 60 requests an hour per visitor, so the number is kept in the browser for 10 minutes.
+  const RELEASES_API = "https://api.github.com/repos/KonnektorHUN1/mgsv-turned-coop/releases?per_page=100";
+  const COUNT_KEY = "dm-dlcount";
+  const COUNT_TTL = 10 * 60 * 1000;
+  const fcBox = $("#field-count");
+  const fcNum = $("#fc-num");
+  function showCount(n) {
+    fcBox.hidden = false;
+    const fmt = (v) => Math.round(v).toLocaleString("en-US");
+    fcNum.textContent = fmt(n);
+    fcBox.dataset.n = String(n);
+  }
+  function countUp() {
+    // quick count-up each time the Download tab opens; always ends on the real number
+    const n = Number(fcBox.dataset.n);
+    if (!(n >= 2) || reduceMotion || document.hidden) return;
+    const fmt = (v) => Math.round(v).toLocaleString("en-US");
+    const t0 = performance.now(), dur = 900;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      fcNum.textContent = fmt(n * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    setTimeout(() => { fcNum.textContent = fmt(n); }, dur + 100);
+  }
+  new MutationObserver(() => { if (!$("#p-download").hidden) countUp(); })
+    .observe($("#p-download"), { attributes: true, attributeFilter: ["hidden"] });
+  async function loadCount() {
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(COUNT_KEY)); } catch { cached = null; }
+    if (cached && Date.now() - cached.t < COUNT_TTL) { showCount(cached.n); return; }
+    try {
+      const res = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
+      if (!res.ok) throw new Error(res.status);
+      const releases = await res.json();
+      const n = releases.flatMap((r) => r.assets || [])
+        .filter((a) => /\.zip$/i.test(a.name))
+        .reduce((sum, a) => sum + (a.download_count || 0), 0);
+      localStorage.setItem(COUNT_KEY, JSON.stringify({ n, t: Date.now() }));
+      showCount(n);
+    } catch {
+      if (cached) showCount(cached.n); // offline or rate-limited: last known number; otherwise stay hidden
+    }
+  }
+  if (RELEASE_URL) loadCount();
+
   /* ---------------- clock ---------------- */
   const clock = $("#clock");
   const pad = (n) => String(n).padStart(2, "0");

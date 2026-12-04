@@ -571,3 +571,22 @@ body.horror #clips, body.booting #clips { display: none; }
   100% { clip-path: inset(90% 0 0 0); transform: translate(-2px, 0); }
 }
 @media (max-width: 700px) { .swap-b { font-size: .72em; top: .2em; } }
+
+/* ---------- download counter next to the Download button ---------- */
+.drop { display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px; }
+.drop #dl-note { flex-basis: 100%; margin: 0; }
+.field-count {
+  position: relative; display: grid; align-content: center; gap: 2px;
+  min-width: 210px; padding: 10px 46px 10px 16px;
+  border: 1px solid var(--holo-dim); border-left: 3px solid var(--holo); background: rgba(127, 232, 214, .04);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+.fc-label { font-size: 10.5px; letter-spacing: .25em; color: var(--muted); }
+.fc-num { font-family: var(--head); font-size: 28px; line-height: 1.1; letter-spacing: .06em; color: var(--holo-hi); text-shadow: var(--glow); font-variant-numeric: tabular-nums; }
+.wifi { position: absolute; top: 9px; right: 12px; width: 22px; height: 17px; fill: none; stroke: var(--holo); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(127, 232, 214, .6)); }
+.wifi circle { fill: var(--holo); stroke: none; }
+.wifi .w1 { animation: wifi 2.4s infinite; }
+.wifi .w2 { animation: wifi 2.4s .25s infinite; }
+.wifi .w3 { animation: wifi 2.4s .5s infinite; }
+@keyframes wifi { 0%, 55%, 100% { opacity: 1; } 70% { opacity: .2; } }
+@media (max-width: 640px) { .field-count { width: 100%; } }
