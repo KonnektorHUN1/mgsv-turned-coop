@@ -154,8 +154,9 @@
   });
 
   /* ---------------- background clips (animated GIFs behind the device) ---------------- */
-  // Once the device UI is open, clips appear one by one at random places behind it, tinted to the
-  // background's teal, fade in, play whole loops, and fade out as a loop ends.
+  // Once the device UI is open, clips appear one by one at random places AROUND the device (never behind
+  // it), tinted to the background's teal. Each plays exactly once: it fades in as it starts and is fully
+  // faded out just before its last frame, so the loop back to the start is never seen.
   // ms = length of one loop (summed frame delays; measured from the files).
   const BG_CLIPS = [
     { src: "assets/bg/bg1.gif", ms: 2200, w: 500, h: 244 },
@@ -170,9 +171,11 @@
     { src: "assets/bg/bg10.gif", ms: 2280, w: 540, h: 248 },
     { src: "assets/bg/bg11.gif", ms: 2300, w: 220, h: 113 },
   ];
-  const CLIP_FADE_IN = 900;     // ms
-  const CLIP_FADE_OUT = 1300;   // ms
-  const CLIP_MIN_SHOW = 6000;   // shown at least this long (whole loops), then faded out at a loop end
+  const CLIP_FADE_IN = 600;     // ms, at most (short clips use a share of their length)
+  const CLIP_FADE_OUT = 900;    // ms, at most
+  const CLIP_END_EARLY = 150;   // ms: fully hidden this long before the clip's end (timing slack)
+  const CLIP_MARGIN = 14;       // px kept free around the device
+  const CLIP_MIN_W = 130;       // px: smaller gaps get no clip
   const CLIP_MAX = 2;           // at most this many on screen at once
   const CLIP_GAP = [1500, 4500]; // ms between one clip appearing and the next
   const clipLayer = $("#clips");
@@ -190,11 +193,23 @@
     }
     return clipBag.shift();
   }
-  function placeClip(w, h) {
-    // random spot that doesn't overlap a clip already showing (a few tries)
-    const vw = innerWidth, vh = innerHeight;
-    for (let i = 0; i < 12; i++) {
-      const r = { x: rand(-w * 0.15, vw - w * 0.85), y: rand(-h * 0.15, vh - h * 0.85), w, h };
+  function placeClip(clip) {
+    // a random spot in the free space left, right, above or below the device, not overlapping a clip
+    // already showing; null if the screen has no room (e.g. phones, where the device fills the screen)
+    const d = $("#device").getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight, m = CLIP_MARGIN;
+    const zones = [
+      { x: 0, y: 0, w: d.left - m, h: vh },
+      { x: d.right + m, y: 0, w: vw - d.right - m, h: vh },
+      { x: 0, y: 0, w: vw, h: d.top - m },
+      { x: 0, y: d.bottom + m, w: vw, h: vh - d.bottom - m },
+    ].filter((z) => z.w >= CLIP_MIN_W && z.h >= CLIP_MIN_W * 0.5);
+    for (let i = 0; i < 16 && zones.length; i++) {
+      const z = zones[(Math.random() * zones.length) | 0];
+      const scale = Math.min(rand(0.7, 1.1), z.w / clip.w, z.h / clip.h);
+      const w = Math.round(clip.w * scale), h = Math.round(clip.h * scale);
+      if (w < CLIP_MIN_W) continue;
+      const r = { x: z.x + rand(0, z.w - w), y: z.y + rand(0, z.h - h), w, h };
       if (!clipsOn.some((o) => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h)) return r;
     }
     return null;
@@ -211,10 +226,9 @@
   }
   async function showClip() {
     const clip = nextClip();
-    const scale = Math.min(rand(0.75, 1.15), (innerWidth * 0.42) / clip.w, (innerHeight * 0.45) / clip.h);
-    const w = Math.round(clip.w * scale), h = Math.round(clip.h * scale);
-    const spot = placeClip(w, h);
-    if (!spot) return;
+    const spot = placeClip(clip);
+    if (!spot) { clipBag.unshift(clip); return; }
+    const { w, h } = spot;
     const entry = { ...spot, clip };
     clipsOn.push(entry);
     let url = "";
@@ -230,18 +244,22 @@
     }
     img.className = "clip";
     img.alt = "";
-    img.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${w}px;height:${h}px;--fin:${CLIP_FADE_IN}ms;--fout:${CLIP_FADE_OUT}ms`;
+    // one play only: fade in over the first part, fade out so it is invisible before the last frame
+    const visible = clip.ms - CLIP_END_EARLY;
+    const fin = Math.round(Math.min(CLIP_FADE_IN, visible * 0.22));
+    const fout = Math.round(Math.min(CLIP_FADE_OUT, visible * 0.35));
+    img.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${w}px;height:${h}px;--fin:${fin}ms;--fout:${fout}ms`;
     clipLayer.appendChild(img);
-    requestAnimationFrame(() => img.classList.add("on"));
-    // whole loops: the fade-out finishes as the last loop ends
-    const loops = Math.max(1, Math.ceil((CLIP_MIN_SHOW + CLIP_FADE_OUT) / clip.ms));
-    const total = loops * clip.ms;
-    setTimeout(() => img.classList.remove("on"), Math.max(CLIP_FADE_IN, total - CLIP_FADE_OUT));
-    setTimeout(() => {
-      img.remove();
-      URL.revokeObjectURL(url);
-      clipsOn.splice(clipsOn.indexOf(entry), 1);
-    }, total + 100);
+    requestAnimationFrame(() => {
+      // the animation starts with the first paint of this fresh image, so time from here
+      img.classList.add("on");
+      setTimeout(() => img.classList.remove("on"), visible - fout);
+      setTimeout(() => {
+        img.remove();
+        URL.revokeObjectURL(url);
+        clipsOn.splice(clipsOn.indexOf(entry), 1);
+      }, visible + 50);
+    });
   }
   function clipLoop() {
     clipTimer = setTimeout(clipLoop, rand(CLIP_GAP[0], CLIP_GAP[1]));

@@ -50,5 +50,7 @@ Then open http://localhost:8765. Opening `index.html` directly also works in a n
   It starts quietly with a random song once the device UI opens and crossfades into the next one near the end.
   The slider in the bottom-right corner sets its volume (remembered in the browser).
 - Background clips: the animated GIFs in `assets/bg/` (list in `BG_CLIPS` in `app.js`, with each file's loop length
-  in ms and its size). They appear at random places behind the device, tinted teal, at most two at a time, and fade
-  out as a loop ends. Off for reduced-motion and data-saver visitors.
+  in ms, counting frames of 10 ms or less as 100 ms like browsers do, and its size). They appear at random places
+  around the device (never behind it; none on screens without room), tinted teal, at most two at a time. Each plays
+  once and is faded out just before its last frame, so it never visibly loops. Off for reduced-motion and data-saver
+  visitors.
