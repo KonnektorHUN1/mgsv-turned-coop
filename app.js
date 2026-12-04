@@ -24,6 +24,7 @@
     muted = !muted;
     localStorage.setItem("dm-muted", muted ? "1" : "0");
     syncMute();
+    applyBgmVolume();
     blip(1200, 0.04);
   });
   function initAudio() {
@@ -61,6 +62,96 @@
     a.volume = volume;
     a.play().catch(() => {});
   }
+
+  /* ---------------- background music (device UI only) ---------------- */
+  // Starts quietly with a random song once the device UI is open. Near the end of a song the next one
+  // fades in while the current one fades out. The corner slider sets the level; SND OFF silences it too.
+  const BGM = ["assets/bgm1.mp3", "assets/bgm2.mp3"];
+  const BGM_CROSSFADE = 8;   // seconds the songs overlap at the end
+  const BGM_FADE_IN = 3;     // seconds for the very first song to come up
+  const BGM_DEFAULT = 0.35;  // slider position (0..1) on the first visit
+  const bgmSlider = $("#bgm-vol");
+  let bgmLevel = parseFloat(localStorage.getItem("dm-bgm"));
+  if (!(bgmLevel >= 0 && bgmLevel <= 1)) bgmLevel = BGM_DEFAULT;
+  bgmSlider.value = String(Math.round(bgmLevel * 100));
+  const tracks = BGM.map((src) => {
+    const a = new Audio();
+    a.preload = "none";
+    a.src = src;
+    return { a, gain: 0, target: 0, rate: 1 };
+  });
+  let bgmCur = -1;
+  let bgmState = "off"; // off | starting | on
+  let bgmLast = 0;
+
+  function applyBgmVolume() {
+    // squared so the low end of the slider stays quiet
+    const level = muted ? 0 : bgmLevel * bgmLevel;
+    for (const t of tracks) t.a.volume = Math.min(1, Math.max(0, level * t.gain));
+  }
+  function bgmStartTrack(i, fadeSeconds) {
+    const t = tracks[i];
+    t.a.preload = "auto";
+    t.a.currentTime = 0;
+    t.gain = 0;
+    t.target = 1;
+    t.rate = 1 / fadeSeconds;
+    applyBgmVolume();
+    tracks[(i + 1) % tracks.length].a.preload = "auto"; // next song ready for the crossfade
+    return t.a.play();
+  }
+  function bgmTick() {
+    const now = performance.now();
+    const dt = bgmLast ? Math.min(0.5, (now - bgmLast) / 1000) : 0;
+    bgmLast = now;
+    if (bgmState !== "on") return;
+    for (const t of tracks) {
+      if (t.gain === t.target) continue;
+      const step = t.rate * dt;
+      t.gain = t.gain < t.target ? Math.min(t.target, t.gain + step) : Math.max(t.target, t.gain - step);
+      if (t.gain === 0 && t.target === 0) t.a.pause();
+    }
+    const cur = tracks[bgmCur].a;
+    if (tracks.length > 1 && cur.duration && cur.currentTime >= cur.duration - BGM_CROSSFADE) bgmNext();
+    applyBgmVolume();
+  }
+  function bgmNext() {
+    const old = tracks[bgmCur];
+    old.target = 0;
+    old.rate = 1 / BGM_CROSSFADE;
+    bgmCur = (bgmCur + 1) % tracks.length;
+    bgmStartTrack(bgmCur, BGM_CROSSFADE).catch(() => {});
+  }
+  tracks.forEach((t, i) => t.a.addEventListener("ended", () => {
+    if (bgmState !== "on") return;
+    if (i === bgmCur) { // a song ended without a crossfade (single song or unknown length): go on
+      if (tracks.length > 1) bgmNext(); else bgmStartTrack(i, 0.5).catch(() => {});
+    }
+  }));
+  setInterval(bgmTick, 100); // a timer, not animation frames, so fades keep going in background tabs
+
+  function startBgm() {
+    if (bgmState !== "off") return;
+    bgmState = "starting";
+    bgmCur = Math.floor(Math.random() * tracks.length);
+    bgmStartTrack(bgmCur, BGM_FADE_IN)
+      .then(() => { bgmState = "on"; bgmLast = performance.now(); })
+      .catch(() => { bgmState = "off"; bgmWaitForGesture(); }); // autoplay blocked: start on the first click/key
+  }
+  function bgmWaitForGesture() {
+    const go = () => {
+      window.removeEventListener("pointerdown", go, true);
+      window.removeEventListener("keydown", go, true);
+      startBgm();
+    };
+    window.addEventListener("pointerdown", go, true);
+    window.addEventListener("keydown", go, true);
+  }
+  bgmSlider.addEventListener("input", () => {
+    bgmLevel = Number(bgmSlider.value) / 100;
+    localStorage.setItem("dm-bgm", String(bgmLevel));
+    applyBgmVolume();
+  });
 
   /* ---------------- boot sequence ---------------- */
   const LINES = [
@@ -338,6 +429,7 @@
     skipping = true;
     if (stopHorror) stopHorror();
     if (introAudio) introAudio.pause();
+    startBgm();
     body.classList.remove("booting");
     body.classList.add("ready");
     sessionStorage.setItem("dm-booted", "1");

@@ -504,3 +504,23 @@ kbd { border-color: var(--holo-dim); border-bottom-width: 2px; }
 .btn.warn-btn.ghost-red { background: transparent; color: #ff9b93; font-weight: normal; }
 .btn.warn-btn.ghost-red:hover, .btn.warn-btn.ghost-red:focus-visible { background: rgba(255, 59, 48, .18); color: #fff; }
 @media (max-width: 640px) { .status-grid { grid-template-columns: 1fr; } .alert-box { flex-direction: column; text-align: center; } }
+
+/* ---------- background music volume (bottom-right corner of the device) ---------- */
+.bgm {
+  position: absolute; right: 0; bottom: 0; z-index: 2;
+  display: flex; align-items: center; gap: 8px; height: 31px; padding: 0 14px 0 18px;
+  background: linear-gradient(90deg, transparent, rgba(4, 14, 14, .96) 18px);
+  border-top: 1px solid var(--holo-faint);
+  font-size: 10.5px; letter-spacing: .2em; color: var(--muted);
+}
+.bgm label { cursor: pointer; white-space: nowrap; }
+.bgm label span { color: var(--holo); letter-spacing: 0; }
+#bgm-vol { -webkit-appearance: none; appearance: none; width: 84px; height: 14px; margin: 0; background: none; cursor: pointer; }
+#bgm-vol::-webkit-slider-runnable-track { height: 3px; background: var(--holo-dim); }
+#bgm-vol::-moz-range-track { height: 3px; background: var(--holo-dim); }
+#bgm-vol::-moz-range-progress { height: 3px; background: var(--holo); }
+#bgm-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 12px; margin-top: -4.5px; background: var(--holo); box-shadow: var(--glow); border: 0; }
+#bgm-vol::-moz-range-thumb { width: 8px; height: 12px; background: var(--holo); box-shadow: var(--glow); border: 0; border-radius: 0; }
+#bgm-vol:focus-visible { outline: 1px solid var(--amber); outline-offset: 2px; }
+@media (max-width: 640px) { .bgm label { display: none; } #bgm-vol { width: 64px; } }
+.opt { display: inline-block; font-size: 10px; letter-spacing: .2em; padding: 0 6px; margin-right: 4px; border: 1px solid rgba(127, 167, 160, .5); color: var(--muted); vertical-align: 1px; }

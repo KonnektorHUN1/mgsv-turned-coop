@@ -7,7 +7,7 @@
 <meta name="description" content="Unofficial two-player co-op mod for Metal Gear Solid V: The Phantom Pain that runs on the current Steam version.">
 <meta name="theme-color" content="#05090a">
 <link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9.5v13L16 30 3 22.5v-13Z' fill='%2305090a' stroke='%237fe8d6' stroke-width='2'/%3E%3Cpath d='M10 12l6 4-6 4M22 12l-6 4 6 4' fill='none' stroke='%23ffb547' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=0.1.0-alpha.2">
+<link rel="stylesheet" href="style.css?v=0.1.0-alpha.3">
 </head>
 <body class="booting">
 
@@ -126,7 +126,7 @@
         <li>Windows 10 or later and the <b>normal Steam version</b> of MGSV: The Phantom Pain (not the Japanese one), kept up to date by Steam. One copy <b>per player</b>.</li>
         <li>Steam running and online. You connect through Steam, so add each other as Steam friends.</li>
         <li>Both players on the <b>same mod build</b>.</li>
-        <li>A save with missions unlocked. A 100% save gives access to the most missions.</li>
+        <li><span class="opt">OPTIONAL</span> A save with missions unlocked. A 100% save gives access to the most missions.</li>
         <li>Voice or text chat with your partner.</li>
       </ul>
 
@@ -348,6 +348,10 @@
       <span>LINK STABLE</span><span>SYNC CHANNEL OPEN</span><span>OBJECTIVES SHARED</span><span>EXFIL: BOTH OPERATORS REQUIRED</span><span>SUPPORT HELI: SHARED</span><span>EARLY ALPHA: READ THE MUST READ TAB</span>
     </div>
   </footer>
+  <div class="bgm" title="Music volume">
+    <label for="bgm-vol"><span aria-hidden="true">♪</span> BGM</label>
+    <input type="range" id="bgm-vol" min="0" max="100" step="1" value="35">
+  </div>
 </main>
 
 <!-- iDroid warning window, shown when the download button is clicked -->
@@ -372,6 +376,6 @@
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=0.1.0-alpha.2"></script>
+<script src="app.js?v=0.1.0-alpha.3"></script>
 </body>
 </html>
