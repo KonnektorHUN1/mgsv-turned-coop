@@ -54,6 +54,8 @@ The full guide, with what the mod changes on your PC, is on the
 
 ## Known problems
 
+- Heavily scripted missions (for example the Sahelanthropus fights) are broken. Regular missions, like eliminating
+  a target or rescuing a hostage, should mostly work, but only mission 3 is fully tested.
 - You can't see each other in the ACC yet (in progress).
 - Enemy positions and outfits can differ between the two games.
 - Vehicles and buddies aren't synced.
