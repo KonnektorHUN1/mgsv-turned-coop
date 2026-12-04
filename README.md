@@ -4,7 +4,8 @@ A static site (plain HTML, CSS and JavaScript, no build step) with a holographic
 
 ## Files
 
-- `index.html`: the page content (Mission, Features, Intel and Download tabs).
+- `index.html`: the page content (Mission, Must Read, Features, Sync Status, Intel and Download tabs) and the
+  early-alpha warning window the Download button opens.
 - `style.css`: the look.
 - `app.js`: the intro, tabs, sounds, clock and download button.
 - `.nojekyll`: tells GitHub Pages to serve the files as they are.
@@ -16,15 +17,18 @@ A static site (plain HTML, CSS and JavaScript, no build step) with a holographic
 3. Under **Build and deployment**, choose **Deploy from a branch**, pick the branch and the folder (`/root` or `/docs`), and save.
 4. After a minute the site is live at `https://<your-username>.github.io/<repository>/`.
 
-## When the mod is released
+## Releases
 
-Open `app.js` and set the link at the top:
+The build is a GitHub release of this repository (its source is on the `mod-source` branch). For a new build,
+set the two links at the top of `app.js`:
 
 ```js
-const RELEASE_URL = "https://github.com/<you>/<repo>/releases/latest";
+const RELEASE_URL = "https://github.com/KonnektorHUN1/mgsv-turned-coop/releases/download/<tag>/<file>.zip";
+const RELEASE_PAGE = "https://github.com/KonnektorHUN1/mgsv-turned-coop/releases/tag/<tag>";
 ```
 
-The Download button then becomes a real link and stops saying "Coming Soon".
+With `RELEASE_URL` empty, the Download button says "Coming Soon" again. Also update the build number on the Sync
+Status page and the version text on the Download page.
 
 ## Preview locally
 
@@ -38,4 +42,4 @@ Then open http://localhost:8765. Opening `index.html` directly also works in a n
 
 - Any key or the power button starts the intro; Esc or "Skip intro" jumps past it.
 - The intro plays once per browser tab; "Reboot" plays it again.
-- Q / E or 1–4 switch tabs. "SND" turns the sound blips on or off.
+- Q / E or 1–6 switch tabs. "SND" turns the sound blips on or off.

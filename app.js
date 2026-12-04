@@ -2,8 +2,9 @@
 (() => {
   "use strict";
 
-  // When the mod is released, put the download link here and the button becomes live.
-  const RELEASE_URL = "";
+  // Download link of the current build. Empty = the button says "Coming Soon".
+  const RELEASE_URL = "https://github.com/KonnektorHUN1/mgsv-turned-coop/releases/download/v0.1.0-alpha/MGSV-Turned-Coop-v0.1.0-alpha.zip";
+  const RELEASE_PAGE = "https://github.com/KonnektorHUN1/mgsv-turned-coop/releases/tag/v0.1.0-alpha";
 
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -383,7 +384,10 @@
     history.replaceState(null, "", "#" + tab.id.replace("tab-", ""));
   }
   tabs.forEach((t) => t.addEventListener("click", () => select(t)));
-  $$("[data-goto]").forEach((b) => b.addEventListener("click", () => select($("#tab-" + b.dataset.goto))));
+  $$("[data-goto]").forEach((b) => b.addEventListener("click", (e) => {
+    e.preventDefault();
+    select($("#tab-" + b.dataset.goto));
+  }));
 
   function cycle(dir) {
     const i = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
@@ -394,7 +398,7 @@
     const k = e.key.toLowerCase();
     if (k === "q") cycle(-1);
     else if (k === "e") cycle(1);
-    else if (["1", "2", "3", "4"].includes(k)) select(tabs[+k - 1]);
+    else if (k.length === 1 && k >= "1" && k <= String(tabs.length)) select(tabs[+k - 1]);
     else if (document.activeElement?.getAttribute("role") === "tab") {
       if (k === "arrowright") { e.preventDefault(); cycle(1); }
       if (k === "arrowleft") { e.preventDefault(); cycle(-1); }
@@ -418,14 +422,53 @@
     toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
   }
   const dl = $("#dl");
+  const warn = $("#warn");
+  let warnReturn = null;
+  function openWarn() {
+    initAudio();
+    warnReturn = document.activeElement;
+    warn.hidden = false;
+    body.classList.add("modal-open");
+    blip(520, 0.12, "square", 0.03, 260);
+    setTimeout(() => blip(520, 0.12, "square", 0.03, 260), 180);
+    $("#warn-read").focus();
+  }
+  function closeWarn() {
+    if (warn.hidden) return;
+    warn.hidden = true;
+    body.classList.remove("modal-open");
+    if (warnReturn) warnReturn.focus({ preventScroll: true });
+  }
+  $("#warn-close").addEventListener("click", closeWarn);
+  warn.addEventListener("click", (e) => { if (e.target === warn) closeWarn(); });
+  $("#warn-read").addEventListener("click", () => { closeWarn(); select($("#tab-mustread")); });
+  $("#warn-dl").href = RELEASE_URL || "#";
+  $("#warn-dl").addEventListener("click", () => { setTimeout(closeWarn, 100); });
+  document.addEventListener("keydown", (e) => {
+    if (warn.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); closeWarn(); return; }
+    if (e.key === "Tab") { // keep focus inside the window
+      const f = $$("button, a[href]", warn);
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    e.stopImmediatePropagation(); // no tab switching behind the window
+  }, true);
+
   if (RELEASE_URL) {
-    const a = document.createElement("a");
-    a.href = RELEASE_URL;
-    a.className = "btn dl live";
-    a.id = "dl";
-    a.innerHTML = '<span class="dl-label">▼ DOWNLOAD MOD</span>';
-    dl.replaceWith(a);
-    $("#dl-note").textContent = "Latest release.";
+    dl.classList.add("live");
+    dl.querySelector(".dl-soon").hidden = true;
+    dl.addEventListener("click", openWarn);
+    dl.addEventListener("mouseenter", () => blip(700, 0.04, "triangle", 0.02));
+    const note = $("#dl-note");
+    note.textContent = "v0.1.0-alpha · Windows · ";
+    const rel = document.createElement("a");
+    rel.href = RELEASE_PAGE;
+    rel.target = "_blank";
+    rel.rel = "noopener";
+    rel.textContent = "release page and checksum";
+    note.appendChild(rel);
   } else {
     dl.addEventListener("click", () => {
       initAudio();

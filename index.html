@@ -81,7 +81,9 @@
   <nav class="tabs" role="tablist" aria-label="Sections">
     <span class="bumper" aria-hidden="true">Q</span>
     <button role="tab" id="tab-mission" aria-controls="p-mission" aria-selected="true">MISSION</button>
+    <button role="tab" id="tab-mustread" aria-controls="p-mustread" aria-selected="false" tabindex="-1" class="tab-alert">MUST READ</button>
     <button role="tab" id="tab-features" aria-controls="p-features" aria-selected="false" tabindex="-1">FEATURES</button>
+    <button role="tab" id="tab-status" aria-controls="p-status" aria-selected="false" tabindex="-1">SYNC STATUS</button>
     <button role="tab" id="tab-intel" aria-controls="p-intel" aria-selected="false" tabindex="-1">INTEL</button>
     <button role="tab" id="tab-download" aria-controls="p-download" aria-selected="false" tabindex="-1">DOWNLOAD</button>
     <span class="bumper" aria-hidden="true">E</span>
@@ -99,11 +101,89 @@
       <div class="stats">
         <div class="stat"><span>GAME VERSION</span><b>Current Steam build</b></div>
         <div class="stat"><span>OPERATORS</span><b>2 players</b></div>
-        <div class="stat"><span>STATUS</span><b class="amber">Field testing</b></div>
+        <div class="stat"><span>STATUS</span><b class="amber">Early alpha</b></div>
       </div>
 
       <div class="cta-row">
-        <button type="button" class="btn ghost" data-goto="features">VIEW FEATURES ▸</button>
+        <button type="button" class="btn ghost" data-goto="mustread">MUST READ ▸</button>
+        <button type="button" class="btn ghost" data-goto="status">SYNC STATUS ▸</button>
+        <button type="button" class="btn ghost" data-goto="download">DOWNLOAD ▸</button>
+      </div>
+    </section>
+
+    <!-- MUST READ -->
+    <section class="panel" role="tabpanel" id="p-mustread" aria-labelledby="tab-mustread" hidden>
+      <p class="eyebrow red">PRIORITY INTEL // READ BEFORE DEPLOYMENT</p>
+      <h2>Must read</h2>
+      <div class="alert-box">
+        <svg class="warn-tri" viewBox="0 0 64 56" aria-hidden="true"><path d="M32 3 61 53H3Z"/><path d="M32 20v16M32 43v3" class="mark"/></svg>
+        <p><b>This is an early alpha.</b> Expect bugs, desyncs and the occasional crash. It is tested by two players
+          on <b>mission 3</b> only. Read this page fully before you install.</p>
+      </div>
+
+      <h2>What you need</h2>
+      <ul class="list">
+        <li>Windows 10 or later and the <b>normal Steam version</b> of MGSV: The Phantom Pain (not the Japanese one), kept up to date by Steam. One copy <b>per player</b>.</li>
+        <li>Steam running and online. You connect through Steam, so add each other as Steam friends.</li>
+        <li>Both players on the <b>same mod build</b>.</li>
+        <li>A save with missions unlocked. A 100% save gives access to the most missions.</li>
+        <li>Voice or text chat with your partner.</li>
+      </ul>
+
+      <h2>What it changes on your PC</h2>
+      <ul class="list warn">
+        <li><b>Game folder:</b> it backs up <code>master\0\00.dat</code> as <code>00.dat.vendor</code> and rewrites <code>00.dat</code> with the co-op files. It adds <code>dinput8.dll</code> (the mod), a <code>dynamite</code> folder and a <code>lua</code> folder.</li>
+        <li><b>Saves:</b> your existing saves are <b>not</b> changed. It zips a backup of them and plays on separate <code>DYNAMITE_...</code> copies. Some sit in a folder Steam Cloud syncs.</li>
+        <li><b>Online:</b> while the game runs, a small local server runs on your PC (port 6667) so co-op results are not sent to Konami. <b>FOBs and other online features don't work</b> while the mod is installed.</li>
+        <li>After you connect, you and your partner can see each other's IP address. That's how direct connections work.</li>
+      </ul>
+
+      <h2>Install</h2>
+      <ol class="steps">
+        <li>Download the zip from the <b>Download</b> tab and unpack it.</li>
+        <li>In Steam: right-click MGSV: The Phantom Pain &gt; <b>Properties</b> &gt; <b>Installed Files</b> &gt; <b>Browse</b>. This opens the game folder.</li>
+        <li>Copy <code>dynamite-modernized-windows-amd64.exe</code> into that folder and double-click it. A small window opens.</li>
+        <li>Choose <b>1</b> (install or update). Answer <b>y</b> (host) or <b>n</b> (client). With Steam invites this is only the default: whoever invites, hosts. Press Enter to skip the host's Steam ID.</li>
+        <li>Wait for "Done" (about half a minute) and press Enter. From now on just press <b>Play</b> in Steam.</li>
+      </ol>
+      <p class="small">Updating to a newer build: replace the exe in the game folder, run it and choose <b>1</b> again. Never install the official Dynamite over this build; it doesn't support the current game version.</p>
+
+      <h2>Invite each other</h2>
+      <ol class="steps">
+        <li>Agree who hosts. Both start the game normally from Steam and wait in the <b>ACC</b> (the helicopter between missions).</li>
+        <li><b>Host:</b> hold <kbd>V</kbd> and press <kbd>→</kbd> (Right arrow). This sends a Steam game invite to your partner, once per game start.</li>
+        <li><b>Partner:</b> accept the invite in Steam. If the game asks about an MGO invite, answer <b>No</b>. Stay in the ACC.</li>
+      </ol>
+      <p class="small">Without a Steam invite: the partner holds <kbd>V</kbd> and presses <kbd>↑</kbd> to connect, then starts the same mission. <kbd>V</kbd> + <kbd>←</kbd> resets the connection.</p>
+
+      <h2>Play</h2>
+      <ol class="steps">
+        <li><b>Host:</b> pick the mission (mission 3 is the tested one) and the landing zone, then the deployment time, and confirm.</li>
+        <li><b>Partner:</b> don't open any menus. Your loadout screen opens by itself when the host picks the landing zone. Pick your gear; it confirms by itself when the host confirms.</li>
+        <li>The host waits on the loading screen for the partner, so you land together, in the same Pequod.</li>
+        <li>Clear the objectives together. Either player can call the Pequod; it comes to the same landing zone for both and waits until you're both aboard.</li>
+        <li>The mission ends when <b>both</b> of you are out (by Pequod, or on foot out of the hot zone). The first one out waits for the other.</li>
+      </ol>
+
+      <h2>What works and what doesn't</h2>
+      <p>Short version: starting a mission together, landing together, shared objectives, the shared Pequod and exfil
+        together work. Enemies can be out of sync, vehicles and buddies aren't synced, and you can't see each other in
+        the ACC yet. The full list is on the <a href="#status" data-goto="status">Sync Status</a> page.</p>
+      <ul class="list warn">
+        <li>Don't restart from the pause menu: it loads forever. Quit to the ACC instead.</li>
+        <li>Don't fulton your partner: it fails the mission.</li>
+        <li>If you go down, you respawn after about 10 seconds instead of failing.</li>
+      </ul>
+
+      <h2>Uninstall</h2>
+      <ol class="steps">
+        <li>Double-click the exe in the game folder and choose <b>2</b> (uninstall). It puts the original <code>00.dat</code> back and removes the mod.</li>
+        <li>To be completely clean: in Steam, <b>Properties</b> &gt; <b>Installed Files</b> &gt; <b>Verify integrity of game files</b>, then delete the exe and the <code>dynamite</code> folder.</li>
+        <li>Your normal saves are used again. The <code>DYNAMITE_...</code> copies and backup zips stay in your Steam <code>userdata</code> folder until you delete them.</li>
+      </ol>
+
+      <div class="cta-row">
+        <button type="button" class="btn ghost" data-goto="status">SYNC STATUS ▸</button>
         <button type="button" class="btn ghost" data-goto="download">DOWNLOAD ▸</button>
       </div>
     </section>
@@ -129,21 +209,85 @@
           <p>The mission ends only when both players are out, by helicopter or on foot. Whoever leaves first waits for the other.</p>
         </li>
         <li class="card">
-          <span class="tag ok">WORKING</span>
+          <span class="tag test">BUGGY</span>
           <h3>Shared battlefield</h3>
-          <p>Enemies, alerts, kills, extractions and respawns stay in sync between both games.</p>
+          <p>Enemies, alerts, kills, extractions and respawns are shared between both games. Enemy positions can still drift apart.</p>
         </li>
         <li class="card">
-          <span class="tag test">TESTING</span>
+          <span class="tag ok">WORKING</span>
           <h3>One support helicopter</h3>
-          <p>Either player can call it. It flies to the same landing zone for both and waits until everyone is aboard.</p>
+          <p>Either player can call it. It flies to the same landing zone for both, your partner climbs in next to you, and it waits until everyone is aboard.</p>
         </li>
         <li class="card">
-          <span class="tag plan">PLANNED</span>
+          <span class="tag ok">WORKING</span>
           <h3>Shared infiltration</h3>
-          <p>Deploy into the mission together from the same insertion point.</p>
+          <p>The host picks the mission, the partner's loadout follows and confirms by itself, and you land together.</p>
+        </li>
+        <li class="card">
+          <span class="tag plan">IN PROGRESS</span>
+          <h3>Together in the ACC</h3>
+          <p>See your partner in the helicopter between missions.</p>
         </li>
       </ul>
+    </section>
+
+    <!-- SYNC STATUS -->
+    <section class="panel" role="tabpanel" id="p-status" aria-labelledby="tab-status" hidden>
+      <p class="eyebrow">SYSTEM DIAGNOSTICS // BUILD fd48b67</p>
+      <h2>Sync status</h2>
+      <p class="small">What each part of the game does in co-op in the current download. Tested by two players on mission 3.</p>
+
+      <div class="status-grid">
+        <section class="sgroup s-ok" aria-labelledby="sg-ok">
+          <h3 id="sg-ok"><i aria-hidden="true"></i>Synced</h3>
+          <ul>
+            <li>Runs on the current Steam version of the game</li>
+            <li>Steam game invites (host: <kbd>V</kbd> + <kbd>→</kbd>)</li>
+            <li>Mission start: the partner's loadout follows the host and confirms by itself</li>
+            <li>Landing together: the host waits on the loading screen for the partner</li>
+            <li>Shared objectives: a target done in one game counts in both</li>
+            <li>Exfil together: the mission ends only when both are out</li>
+            <li>One shared Pequod: same landing zone, flies in together, waits for both</li>
+            <li>Your partner climbs into and sits in your Pequod</li>
+            <li>Sending the Pequod to another landing zone mid-flight</li>
+            <li>Getting off the Pequod again before take-off</li>
+          </ul>
+        </section>
+
+        <section class="sgroup s-review" aria-labelledby="sg-review">
+          <h3 id="sg-review"><i aria-hidden="true"></i>Needs review</h3>
+          <ul>
+            <li>Missions other than mission 3 (may work, may crash)</li>
+            <li>Leaving the hot zone on foot instead of by Pequod</li>
+            <li>Respawning after about 10 seconds instead of failing</li>
+            <li>Connecting without a Steam invite (<kbd>V</kbd> + <kbd>↑</kbd>)</li>
+            <li>Side ops, free roam and Mother Base</li>
+          </ul>
+        </section>
+
+        <section class="sgroup s-buggy" aria-labelledby="sg-buggy">
+          <h3 id="sg-buggy"><i aria-hidden="true"></i>Works but can be buggy</h3>
+          <ul>
+            <li>Enemy soldiers: alerts and kills are shared, but positions can differ between screens</li>
+            <li>Partner visibility: players or hostages are sometimes invisible</li>
+            <li>Boarding on the side your partner already sits on puts you both in the same seat</li>
+            <li>The slower PC decides when you both land</li>
+          </ul>
+        </section>
+
+        <section class="sgroup s-broken" aria-labelledby="sg-broken">
+          <h3 id="sg-broken"><i aria-hidden="true"></i>Not synced / Broken</h3>
+          <ul>
+            <li>Seeing each other in the ACC (in progress)</li>
+            <li>Enemy outfits can look different in each game</li>
+            <li>Vehicles and buddies (D-Horse, D-Dog, Quiet, D-Walker)</li>
+            <li>Restarting from the pause menu loads forever</li>
+            <li>Fultoning your partner fails the mission</li>
+            <li>Some mission events can crash the game</li>
+            <li>FOBs and other online features (off while the mod is installed)</li>
+          </ul>
+        </section>
+      </div>
     </section>
 
     <!-- INTEL -->
@@ -159,8 +303,9 @@
       <h2>Known issues</h2>
       <ul class="list warn">
         <li>Enemy outfits can look different in each player's game.</li>
-        <li>Your partner's helicopter insertion isn't shown on your side.</li>
-        <li>A "partner went back into the hot zone" message can appear after the mission is already cleared.</li>
+        <li>You can't see each other in the ACC yet.</li>
+        <li>Restarting from the pause menu loads forever.</li>
+        <li>Full list: <a href="#status" data-goto="status">Sync Status</a>.</li>
       </ul>
 
       <h2>Field log</h2>
@@ -168,7 +313,10 @@
         <li><b>Port</b> Hook moved to the newest Steam build.</li>
         <li><b>Exfil</b> Both players must leave before the mission ends.</li>
         <li><b>Objectives</b> Mission status shared between players.</li>
-        <li class="now"><b>Heli</b> One shared support helicopter. In testing now.</li>
+        <li><b>Heli</b> One shared support helicopter.</li>
+        <li><b>Start</b> Invites, synced loadout, landing together.</li>
+        <li><b>Alpha</b> First public build (fd48b67).</li>
+        <li class="now"><b>ACC</b> Seeing each other between missions. In progress.</li>
       </ol>
     </section>
 
@@ -176,10 +324,11 @@
     <section class="panel" role="tabpanel" id="p-download" aria-labelledby="tab-download" hidden>
       <p class="eyebrow">SUPPLY DROP</p>
       <h2>Download</h2>
-      <p class="lead">The first public build will be released here once field testing is finished.</p>
+      <p class="lead">Early alpha build <b>v0.1.0-alpha</b> (fd48b67). Both players need this same build.
+        Read the <a href="#mustread" data-goto="mustread">Must Read</a> page before installing.</p>
 
       <div class="drop">
-        <button type="button" id="dl" class="btn dl" aria-disabled="true" aria-describedby="dl-note">
+        <button type="button" id="dl" class="btn dl" aria-describedby="dl-note">
           <span class="dl-label">▼ DOWNLOAD MOD</span>
           <span class="dl-soon">COMING SOON</span>
         </button>
@@ -188,17 +337,38 @@
 
       <h2>Credits</h2>
       <p>Built on <a href="https://github.com/unknown321/dynamite" target="_blank" rel="noopener">Dynamite</a> by unknown321, the original MGSV co-op mod. Thanks to its author and contributors.</p>
+      <p class="small">License: GPL-3.0 with the Commons Clause (free to use, share and change, not to sell). Source code of this build: <a href="https://github.com/KonnektorHUN1/mgsv-turned-coop/tree/mod-source" target="_blank" rel="noopener">mod-source branch</a>.</p>
       <p class="small disclaimer">Unofficial fan project. Not affiliated with or endorsed by Konami. Metal Gear Solid V: The Phantom Pain is a trademark of its owner. You need your own legitimate copy of the game.</p>
     </section>
   </div>
 
   <footer class="ticker" aria-hidden="true">
     <div class="ticker-track">
-      <span>LINK STABLE</span><span>SYNC CHANNEL OPEN</span><span>OBJECTIVES SHARED</span><span>EXFIL: BOTH OPERATORS REQUIRED</span><span>SUPPORT HELI: TESTING</span><span>RELEASE: COMING SOON</span>
-      <span>LINK STABLE</span><span>SYNC CHANNEL OPEN</span><span>OBJECTIVES SHARED</span><span>EXFIL: BOTH OPERATORS REQUIRED</span><span>SUPPORT HELI: TESTING</span><span>RELEASE: COMING SOON</span>
+      <span>LINK STABLE</span><span>SYNC CHANNEL OPEN</span><span>OBJECTIVES SHARED</span><span>EXFIL: BOTH OPERATORS REQUIRED</span><span>SUPPORT HELI: SHARED</span><span>EARLY ALPHA: READ THE MUST READ TAB</span>
+      <span>LINK STABLE</span><span>SYNC CHANNEL OPEN</span><span>OBJECTIVES SHARED</span><span>EXFIL: BOTH OPERATORS REQUIRED</span><span>SUPPORT HELI: SHARED</span><span>EARLY ALPHA: READ THE MUST READ TAB</span>
     </div>
   </footer>
 </main>
+
+<!-- iDroid warning window, shown when the download button is clicked -->
+<div id="warn" class="warn-overlay" hidden>
+  <div class="warn-win" role="alertdialog" aria-modal="true" aria-labelledby="warn-title" aria-describedby="warn-text">
+    <header class="warn-bar"><span>iDROID // SYSTEM ALERT</span><button type="button" class="warn-x" id="warn-close" aria-label="Close">✕</button></header>
+    <div class="warn-body">
+      <svg class="warn-tri big" viewBox="0 0 64 56" aria-hidden="true"><path d="M32 3 61 53H3Z"/><path d="M32 20v16M32 43v3" class="mark"/></svg>
+      <h2 id="warn-title">Early alpha</h2>
+      <div id="warn-text">
+        <p>This is an <b>early alpha</b> of the mod. Expect bugs, desyncs and crashes.</p>
+        <p>Before you install, read the <b>MUST READ</b> tab: it explains how to install, invite each other and play,
+          and what works and what doesn't.</p>
+      </div>
+      <div class="warn-actions">
+        <button type="button" class="btn warn-btn" id="warn-read">OPEN MUST READ ▸</button>
+        <a class="btn warn-btn ghost-red" id="warn-dl" href="#">I UNDERSTAND, DOWNLOAD ▼</a>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
