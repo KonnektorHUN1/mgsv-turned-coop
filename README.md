@@ -58,7 +58,7 @@ The full guide, with what the mod changes on your PC, is on the
   a target or rescuing a hostage, should mostly work, but only mission 3 is fully tested.
 - You can't see each other in the ACC yet (in progress).
 - Enemy positions and outfits can differ between the two games.
-- Vehicles and buddies aren't synced.
+- Vehicles, buddies and animals aren't synced.
 - Restarting from the pause menu loads forever; quit to the ACC instead.
 - Fultoning your partner fails the mission.
 
