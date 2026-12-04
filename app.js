@@ -69,9 +69,9 @@
   const BGM = ["assets/bgm1.mp3", "assets/bgm2.mp3"];
   const BGM_CROSSFADE = 8;   // seconds the songs overlap at the end
   const BGM_FADE_IN = 3;     // seconds for the very first song to come up
-  const BGM_DEFAULT = 0.35;  // slider position (0..1) on the first visit
+  const BGM_DEFAULT = 0.10;  // slider position (0..1) on the first visit
   const bgmSlider = $("#bgm-vol");
-  let bgmLevel = parseFloat(localStorage.getItem("dm-bgm"));
+  let bgmLevel = parseFloat(localStorage.getItem("dm-bgm-v2"));
   if (!(bgmLevel >= 0 && bgmLevel <= 1)) bgmLevel = BGM_DEFAULT;
   bgmSlider.value = String(Math.round(bgmLevel * 100));
   const tracks = BGM.map((src) => {
@@ -149,7 +149,7 @@
   }
   bgmSlider.addEventListener("input", () => {
     bgmLevel = Number(bgmSlider.value) / 100;
-    localStorage.setItem("dm-bgm", String(bgmLevel));
+    localStorage.setItem("dm-bgm-v2", String(bgmLevel));
     applyBgmVolume();
   });
 
