@@ -5,7 +5,7 @@ version** of the game. Play the whole story with a friend: the hospital prologue
 free roam, side ops and one shared Mother Base.
 
 > [!WARNING]
-> **1.0-rc is a release candidate**, the last test version before 1.0. Expect some bugs and the occasional crash.
+> **1.0-rc is a release candidate**, the last test version before 1.0. Expect a few small bugs.
 > Read the **[MUST READ](https://konnektorhun1.github.io/mgsv-turned-coop/#mustread)** page before you install.
 
 **Website:** https://konnektorhun1.github.io/mgsv-turned-coop/ &nbsp;·&nbsp;
@@ -54,10 +54,9 @@ The full guide, with what the mod changes on your PC, is on the
 
 ## Known problems
 
-- The slower PC decides when you both land, and enemies can't knock down the partner's horse.
+- The slower PC decides when you both land.
 - The rank at the end counts only the host's hits.
-- Birds, rats and capture cages aren't shared.
-- If a mission crashes while loading, set the difficulty to Normal with F6 and load it again.
+- Birds and rats aren't shared.
 
 ## Source and license
 
