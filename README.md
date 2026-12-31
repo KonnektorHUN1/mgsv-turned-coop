@@ -10,7 +10,7 @@ free roam, side ops and one shared Mother Base.
 
 **Website:** https://konnektorhun1.github.io/mgsv-turned-coop/ &nbsp;·&nbsp;
 **Download:** [Releases](https://github.com/KonnektorHUN1/mgsv-turned-coop/releases) &nbsp;·&nbsp;
-**Discord:** [Join](https://discord.gg/8FHmAR9qU7) &nbsp;·&nbsp;
+**Discord:** [Join](https://discord.gg/Wcxyr9uWG3) &nbsp;·&nbsp;
 **What's synced:** [Sync Status](https://konnektorhun1.github.io/mgsv-turned-coop/#status)
 
 ## How it works
