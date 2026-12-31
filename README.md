@@ -1,15 +1,16 @@
 # MGSV Turned Co-op
 
 An unofficial **2-player co-op mod** for **Metal Gear Solid V: The Phantom Pain** that runs on the **current Steam
-version** of the game. Play story missions with a friend: start together, land together, clear the objectives
-together and exfil together.
+version** of the game. Play the whole story with a friend: the hospital prologue, every story mission,
+free roam, side ops and one shared Mother Base.
 
 > [!WARNING]
-> **Early alpha.** Expect bugs, desyncs and the occasional crash. It is tested by two players on missions 1, 3 and 5.
+> **1.0-rc is a release candidate**, the last test version before 1.0. Expect some bugs and the occasional crash.
 > Read the **[MUST READ](https://konnektorhun1.github.io/mgsv-turned-coop/#mustread)** page before you install.
 
 **Website:** https://konnektorhun1.github.io/mgsv-turned-coop/ &nbsp;·&nbsp;
-**Download:** coming soon &nbsp;·&nbsp;
+**Download:** [Releases](https://github.com/KonnektorHUN1/mgsv-turned-coop/releases) &nbsp;·&nbsp;
+**Discord:** [Join](https://discord.gg/8FHmAR9qU7) &nbsp;·&nbsp;
 **What's synced:** [Sync Status](https://konnektorhun1.github.io/mgsv-turned-coop/#status)
 
 ## How it works
@@ -30,19 +31,19 @@ It is built on [Dynamite](https://github.com/unknown321/dynamite) by unknown321,
 only works on an older version of the game. This mod ports it to the current Steam version and adds the features
 above.
 
-## Quick start (when it's out)
+## Quick start
 
 You need: Windows, the normal Steam version of MGSV: The Phantom Pain (one copy per player, kept up to date), Steam
 online, each other as Steam friends, and the **same mod build** on both PCs.
 
-1. Unpack the zip of the mod and run `MGSV-Turned-Coop-Setup.exe`. It finds the game in Steam by itself; with
+1. Download and run `MGSV-Turned-Coop-Setup.exe`. It finds the game in Steam by itself; with
    **Change** you can choose another folder.
 2. Press **Install** and wait for "Done".
 3. From now on just press **Play** in Steam.
 4. Both wait in the ACC (the helicopter between missions). **Host:** open the Steam overlay
    (**Shift + Tab**), right-click your partner in the friends list and choose **Invite to Game**.
    **Partner:** accept the invite in Steam.
-5. **Host:** pick the mission (missions 1, 3 and 5 are the tested ones), the landing zone and the time, and confirm.
+5. **Host:** pick the mission, the landing zone and the time, and confirm.
    **Partner:** don't open menus; pick your gear when your loadout screen opens.
 
 Your saves are not changed: the mod backs them up and plays on separate `DYNAMITE_...` copies. FOBs and other
@@ -53,10 +54,10 @@ The full guide, with what the mod changes on your PC, is on the
 
 ## Known problems
 
-- Heavily scripted missions (for example the Sahelanthropus fights) are broken. Regular missions, like eliminating
-  a target or rescuing a hostage, should mostly work, but only missions 1, 3 and 5 are fully tested.
-- Enemy positions can differ a little between the two games.
-- Vehicles, animals and buddies other than D-Horse aren't synced.
+- The slower PC decides when you both land, and enemies can't knock down the partner's horse.
+- The rank at the end counts only the host's hits.
+- Birds, rats and capture cages aren't shared.
+- If a mission crashes while loading, set the difficulty to Normal with F6 and load it again.
 
 ## Source and license
 

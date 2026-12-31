@@ -13,12 +13,11 @@ keep their names.
 
 ## New release
 
-The page says "Coming soon" and has no download. The last version with a working download button, warning and counter
-is commit `7b88b5c`. When a build is out, change in `index.html`:
+The download buttons load the setup straight from the GitHub release: tag `v1.0-rc`, file `MGSV-Turned-Coop-Setup.exe`.
+While `<body class="soon">` in `index.html` has the word `soon`, the buttons say "Coming January 2". Take it out once the
+release is public and the link works.
 
-1. "Coming soon" in the menu, the title and the `#download` section: link the release zip and its page;
-2. Must read: the first line, step 1 of Install and whatever works differently;
-3. Sync status: the four lists.
+For a later version change the tag in the links, the version in the `#download` section, and Must read and Sync status.
 
 After changing `style.css` or `app.js`, raise the `?v=` number on their links in `index.html`: browsers keep old files for
 10 minutes, and a new page with an old style looks broken.

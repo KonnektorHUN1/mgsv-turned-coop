@@ -81,7 +81,6 @@ h1 { font-size: clamp(46px, 6.4vw, 84px); line-height: .96; }
 .groups h4 { margin: 0; font: 700 20px var(--title); font-stretch: 75%; }
 .groups ul { margin-top: 8px; }
 .ok { --c: var(--blue); }
-.review { --c: #fff; } .review h3::before { border-style: dotted; }
 .buggy { --c: var(--yellow); } .buggy h3::before { border-right-color: transparent; }
 .broken { --c: var(--red); } .broken h3::before { border-right-color: transparent; border-left-color: transparent; }
 
@@ -106,7 +105,7 @@ footer p + p { margin-top: 8px; }
   nav a { flex: none; padding: 0 10px; font-size: 18px; }
   .nav-dl { position: absolute; top: 6px; right: max(5vw, 16px); }
   html { scroll-padding-top: 92px; }
-  .hero { min-height: 900px; padding-top: 40px; background: #06171c; }
+  .hero { min-height: 970px; padding-top: 40px; background: #06171c; }
   .scene { top: auto; bottom: 0; height: 520px; }
   .groups, .cards { grid-template-columns: 1fr 1fr; }
   .route { grid-template-columns: 1fr; gap: 0; }
@@ -122,9 +121,8 @@ footer p + p { margin-top: 8px; }
   .two, .steps, .grid, .groups, .get, .revive, .cards { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-@media (min-width: 701px) {
-  .grid .broken { grid-column: 1 / -1; }
-  .broken ul { columns: 2; column-gap: clamp(32px, 5vw, 72px); }
-  .broken li { break-inside: avoid; }
-}
 @media (max-width: 360px) { .brand { font-size: 16px; } .nav-dl { padding: 0 8px; font-size: 16px; } }
+/* before and after the release: class on <body> */
+.soon .after, body:not(.soon) .before { display: none; }
+.get-buttons { display: grid; gap: 14px; }
+.btn.off, .btn.off:hover { background: none; color: var(--night); outline: 2px solid var(--night); outline-offset: -2px; clip-path: none; }
