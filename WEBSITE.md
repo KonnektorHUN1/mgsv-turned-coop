@@ -14,7 +14,7 @@ keep their names.
 ## New release
 
 The download buttons load the setup straight from the GitHub release: tag `v1.0-rc`, file `MGSV-Turned-Coop-Setup.exe`.
-While `<body class="soon">` in `index.html` has the word `soon`, the buttons say "Coming January 2". Take it out once the
+While `<body class="soon">` in `index.html` has the word `soon`, the buttons say "Coming January 5-6". Take it out once the
 release is public and the link works.
 
 For a later version change the tag in the links, the version in the `#download` section, and Must read and Sync status.
